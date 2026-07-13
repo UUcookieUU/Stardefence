@@ -1,0 +1,1828 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>星際塔防：危機合約 (休閒平衡版)</title>
+    <style>
+        body {
+            margin: 0; padding: 10px;
+            background-color: #0f111a; color: #eee;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex; flex-direction: column; align-items: center;
+            user-select: none; overflow-x: hidden;
+        }
+        h1 {
+            margin-top: 5px; margin-bottom: 15px; font-size: 30px;
+            color: #00e5ff; text-shadow: 0 0 15px rgba(0, 229, 255, 0.6);
+            letter-spacing: 2px;
+        }
+
+        /* --- 主選單 --- */
+        #main-menu {
+            display: flex; flex-direction: column; align-items: center;
+            width: 800px; background: #1a1e2e; padding: 25px;
+            border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+            border: 1px solid #00e5ff; box-sizing: border-box;
+        }
+        
+        .menu-top-bar {
+            width: 100%; display: flex; justify-content: space-between;
+            align-items: center; margin-bottom: 20px;
+        }
+        .tag-btn {
+            background: #e74c3c; color: white; border: none;
+            padding: 12px 25px; font-size: 18px; font-weight: bold;
+            border-radius: 8px; cursor: pointer; box-shadow: 0 0 15px rgba(231, 76, 60, 0.5);
+            transition: 0.3s;
+        }
+        .tag-btn:hover { background: #c0392b; transform: scale(1.05); }
+
+        /* --- 合約選單 (內嵌式折疊) --- */
+        #tag-panel {
+            width: 100%; background: #111522; padding: 20px; border-radius: 8px;
+            border: 2px solid #e74c3c; margin-bottom: 25px; display: none; box-sizing: border-box;
+        }
+        .tag-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .tag-group { background: #1a1e2e; padding: 12px; border-radius: 8px; }
+        .tag-group h4 { margin: 0 0 10px 0; color: #00e5ff; font-size: 16px; border-bottom: 1px solid #333; padding-bottom: 5px; }
+        .tag-label { display: block; margin-bottom: 8px; font-size: 14px; cursor: pointer; color: #ccc; transition: opacity 0.3s; }
+        .tag-label:hover { color: #fff; }
+        .tag-label input { margin-right: 8px; }
+        .tag-pts { color: #f1c40f; font-weight: bold; margin-right: 5px; }
+
+        .level-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; width: 100%; }
+        .level-card {
+            background: #23293f; border: 2px solid #3a4263; border-radius: 8px;
+            padding: 15px; cursor: pointer; transition: all 0.3s ease;
+            display: flex; flex-direction: column;
+        }
+        .level-card:hover {
+            transform: translateY(-4px); border-color: #00e5ff;
+            box-shadow: 0 5px 20px rgba(0, 229, 255, 0.3);
+        }
+        .level-title { font-size: 20px; color: #fff; margin-bottom: 5px; border-bottom: 1px solid #444; padding-bottom: 5px; }
+        .level-desc { font-size: 13px; color: #aaa; margin-bottom: 10px; flex-grow: 1; }
+        .special-enemy-info { background: rgba(0,0,0,0.3); padding: 8px; border-radius: 6px; border-left: 4px solid #ff4c4c; font-size: 12px; }
+        .level-card.boss-level { grid-column: span 2; border-color: #ff4c4c; background: #3a1a1a; }
+
+        /* --- 遊戲介面 --- */
+        #game-wrapper {
+            display: none; background: #1e1e1e; padding: 10px;
+            border-radius: 12px; box-shadow: 0 5px 30px rgba(0,0,0,0.9); position: relative;
+        }
+        #ui-panel {
+            display: flex; justify-content: space-between; align-items: center;
+            width: 800px; background-color: #2c2c2c; padding: 10px 20px;
+            border-radius: 8px 8px 0 0; box-sizing: border-box; font-size: 16px;
+            font-weight: bold; border-bottom: 2px solid #00e5ff;
+        }
+        .stat { display: flex; align-items: center; gap: 8px; }
+        .stat span { color: #f1c40f; font-size: 18px; }
+        
+        #tower-selection {
+            display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px;
+            width: 800px; background-color: #252525; padding: 10px; box-sizing: border-box;
+        }
+        .tower-btn {
+            background-color: #1a1a2e; color: white; border: 2px solid #444;
+            padding: 6px 4px; border-radius: 6px; cursor: pointer; font-weight: bold;
+            display: flex; flex-direction: column; align-items: center; transition: 0.2s;
+        }
+        .tower-btn:hover { background-color: #333; }
+        .tower-btn.active { border-color: #00e5ff; background-color: #2a3b4c; box-shadow: 0 0 8px rgba(0, 229, 255, 0.6); }
+        .tower-btn .t-name { font-size: 13px; margin-bottom: 2px; text-align: center; }
+        .tower-btn .t-cost { font-size: 12px; color: #f1c40f; }
+
+        #game-container { position: relative; overflow: hidden; width: 800px; height: 550px;}
+        canvas { background-color: #2a363b; display: block; border-radius: 0 0 8px 8px; cursor: crosshair; }
+
+        /* --- 塔台升級面板與屬性監視器 --- */
+        #tower-ui-modal {
+            position: absolute; background: rgba(15, 20, 30, 0.95); border: 2px solid #00e5ff;
+            border-radius: 8px; padding: 12px; width: 250px; z-index: 5;
+            display: none; flex-direction: column; gap: 8px; box-shadow: 0 5px 20px rgba(0,0,0,0.8);
+            backdrop-filter: blur(4px); pointer-events: auto;
+        }
+        .tui-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #444; padding-bottom: 5px; }
+        .tui-title { color: #fff; font-size: 16px; font-weight: bold; margin: 0; }
+        .tui-close { background: none; border: none; color: #aaa; cursor: pointer; font-size: 18px; }
+        .tui-close:hover { color: #fff; }
+        
+        /* 屬性監視區樣式 */
+        #tui-stats {
+            background: rgba(0,0,0,0.45); padding: 8px; border-radius: 6px;
+            font-size: 12px; color: #ccc; border: 1px solid #3a4263;
+            display: flex; flex-direction: column; gap: 4px; margin-bottom: 2px;
+        }
+        .tui-stat-row { display: flex; justify-content: space-between; align-items: center; }
+        .tui-stat-val { color: #00e5ff; font-weight: bold; }
+
+        .tui-btn {
+            background: #23293f; color: #fff; border: 1px solid #444; border-radius: 4px;
+            padding: 6px; font-size: 12px; cursor: pointer; display: flex; justify-content: space-between;
+        }
+        .tui-btn:hover:not(:disabled) { background: #3a4263; border-color: #00e5ff; }
+        .tui-btn:disabled { color: #555; background: #111; cursor: not-allowed; border-color: #333; }
+        .tui-btn span.cost { color: #f1c40f; font-weight: bold; }
+        .tui-btn.sell { border-color: #e74c3c; background: #3a1a1a; margin-top: 5px; }
+        .tui-btn.sell:hover { background: #e74c3c; }
+
+        /* 覆蓋層 */
+        #overlay-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.85); display: none; flex-direction: column;
+            justify-content: center; align-items: center; border-radius: 0 0 8px 8px; z-index: 10;
+        }
+        .overlay-title { font-size: 60px; margin: 0 0 15px 0; }
+        .overlay-msg { font-size: 22px; color: #ccc; margin-bottom: 25px; text-align: center;}
+        .btn-group { display: flex; gap: 15px; }
+        .action-btn { padding: 10px 20px; font-size: 18px; background-color: #00e5ff; color: #000; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; }
+        .action-btn:hover { background-color: #00b3cc; }
+
+        #start-wave-btn { background-color: #4CAF50; color: white; border: none; padding: 6px 12px; border-radius: 5px; font-size: 15px; font-weight: bold; cursor: pointer; }
+        #start-wave-btn:disabled { background-color: #555; color: #888; cursor: not-allowed; }
+
+        /* --- 開發者模式面板 --- */
+        #dev-panel {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 22, 38, 0.95);
+            border: 2px solid #00e5ff;
+            border-radius: 10px;
+            padding: 10px 20px;
+            display: none;
+            align-items: center;
+            gap: 15px;
+            box-shadow: 0 0 20px rgba(0, 229, 255, 0.6);
+            z-index: 100;
+            backdrop-filter: blur(8px);
+        }
+        #dev-panel .dev-title {
+            color: #00e5ff;
+            font-weight: bold;
+            font-size: 14px;
+            text-shadow: 0 0 8px rgba(0, 229, 255, 0.5);
+            font-family: sans-serif;
+        }
+        #dev-panel button {
+            background: #23293f;
+            color: #fff;
+            border: 1px solid #00e5ff;
+            padding: 6px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: bold;
+            transition: all 0.2s ease;
+        }
+        #dev-panel button:hover {
+            background: #00e5ff;
+            color: #000;
+            box-shadow: 0 0 10px rgba(0, 229, 255, 0.8);
+        }
+    </style>
+</head>
+<body>
+
+    <h1 id="game-title" style="cursor: pointer; user-select: none;" onclick="handleTitleClick()">🚀 星際塔防：危機合約</h1>
+    
+    <!-- 主選單 -->
+    <div id="main-menu">
+        <div class="menu-top-bar">
+            <button class="tag-btn" onclick="toggleTagMenu()">⚠️ 展開/收起 危機合約列表</button>
+            <div style="font-size: 18px; font-weight: bold;">總合約風險: <span id="main-score-display" style="color:#f1c40f; font-size: 24px;">0</span> 分</div>
+        </div>
+        
+        <!-- 內嵌式合約面板 (防擋防呆) -->
+        <div id="tag-panel">
+            <div class="tag-columns">
+                <div class="tag-group">
+                    <h4>[經濟限制]</h4>
+                    <label class="tag-label"><input type="checkbox" id="tag-funds" value="1" onchange="calcTags()"><span class="tag-pts">[1分]</span> 资金紧张：初始持有资金 -30</label>
+                    <label class="tag-label"><input type="radio" name="tag-scarce" value="0" checked onchange="calcTags()"> 無</label>
+                    <label class="tag-label"><input type="radio" name="tag-scarce" value="2" data-score="1" onchange="calcTags()"><span class="tag-pts">[1分]</span> 资源匮乏 I：击败敌人获得的资金 -10%</label>
+                    <label class="tag-label"><input type="radio" name="tag-scarce" value="3" data-score="2" onchange="calcTags()"><span class="tag-pts">[2分]</span> 资源匮乏 II：击败敌人获得的资金 -20%</label>
+                    <label class="tag-label"><input type="radio" name="tag-scarce" value="4" data-score="3" onchange="calcTags()"><span class="tag-pts">[3分]</span> 资源匮乏 III：击败敌人获得的资金 -30%</label>
+                    <hr style="border-color:#333; margin:8px 0;">
+                    <label class="tag-label" id="label-logistics"><input type="checkbox" id="tag-logistics" value="2" onchange="calcTags()"><span class="tag-pts">[2分]</span> 后勤沦陷：第16-20波通过所有途径获得资金 -50% (需长线作战)</label>
+                    <hr style="border-color:#333; margin:8px 0;">
+                    <!-- 新增：升級時間 -->
+                    <label class="tag-label"><input type="checkbox" id="tag-upgradetime" value="1" onchange="calcTags()"><span class="tag-pts">[1分]</span> 升级时间：升级防御塔需要15秒，场上没有任何敌人时立即完成</label>
+                </div>
+                <div class="tag-group">
+                    <h4>[敵軍強化]</h4>
+                    <label class="tag-label"><input type="radio" name="tag-iron" value="0" checked onchange="calcTags()"> 無</label>
+                    <label class="tag-label"><input type="radio" name="tag-iron" value="1" data-score="1" onchange="calcTags()"><span class="tag-pts">[1分]</span> 铜墙铁壁 I：敌人生命值 +15%</label>
+                    <label class="tag-label"><input type="radio" name="tag-iron" value="2" data-score="2" onchange="calcTags()"><span class="tag-pts">[2分]</span> 铜墙铁壁 II：敌人生命值 +30%</label>
+                    <label class="tag-label"><input type="radio" name="tag-iron" value="3" data-score="3" onchange="calcTags()"><span class="tag-pts">[3分]</span> 铜墙铁壁 III：敌人生命值 +45%</label>
+                    <label class="tag-label"><input type="radio" name="tag-iron" value="4" data-score="4" onchange="calcTags()"><span class="tag-pts">[4分]</span> 铜墙铁壁 IV：敌人生命值 +60%</label>
+                    <label class="tag-label"><input type="checkbox" id="tag-enraged" value="2" onchange="calcTags()"><span class="tag-pts">[2分]</span> 激昂：敌方生命值低于10%时，移动速度 +50%</label>
+                    <hr style="border-color:#333; margin:8px 0;">
+                    <label class="tag-label"><input type="checkbox" id="tag-oppressed" value="1" onchange="calcTags()"><span class="tag-pts">[1分]</span> 压迫：受击时自身伤害减免+0.65%/移速+0.5%(至多10层，脱战1s重置)</label>
+                    <!-- 新增：不屈、意念 -->
+                    <label class="tag-label"><input type="checkbox" id="tag-unyielding" value="1" onchange="calcTags()"><span class="tag-pts">[1分]</span> 不屈：敌方受到致命伤害时保留一点生命值，每只触发一次</label>
+                    <label class="tag-label"><input type="checkbox" id="tag-willpower" value="1" onchange="calcTags()"><span class="tag-pts">[1分]</span> 意念：敌方生命值低于7.5%时获得伤害减免+25%</label>
+                </div>
+                <div class="tag-group">
+                    <h4>[防線劣化]</h4>
+                    <label class="tag-label"><input type="radio" name="tag-bullets" value="0" checked onchange="calcTags()"> 無</label>
+                    <label class="tag-label"><input type="radio" name="tag-bullets" value="1" data-score="1" onchange="calcTags()"><span class="tag-pts">[1分]</span> 劣质子弹 I：所有炮台基础攻击力 -10%</label>
+                    <label class="tag-label"><input type="radio" name="tag-bullets" value="2" data-score="2" onchange="calcTags()"><span class="tag-pts">[2分]</span> 劣质子弹 II：所有炮台基础攻击力 -20%</label>
+                    <label class="tag-label"><input type="radio" name="tag-bullets" value="3" data-score="3" onchange="calcTags()"><span class="tag-pts">[3分]</span> 劣质子弹 III：所有炮台基础攻击力 -30%</label>
+                    <hr style="border-color:#333; margin:8px 0;">
+                    <label class="tag-label"><input type="radio" name="tag-overheat" value="0" checked onchange="calcTags()"> 無</label>
+                    <label class="tag-label"><input type="radio" name="tag-overheat" value="1" data-score="1" onchange="calcTags()"><span class="tag-pts">[1分]</span> 过热 I：炮台基础攻速 -10%</label>
+                    <label class="tag-label"><input type="radio" name="tag-overheat" value="2" data-score="2" onchange="calcTags()"><span class="tag-pts">[2分]</span> 过热 II：炮台基础攻速 -20%</label>
+                    <hr style="border-color:#333; margin:8px 0;">
+                    <label class="tag-label"><input type="checkbox" id="tag-limit" value="1" onchange="calcTags()"><span class="tag-pts">[1分]</span> 数量限制：每种防御塔最多只能放置 8 个</label>
+                </div>
+                <div class="tag-group">
+                    <h4>[戰略環境]</h4>
+                    <label class="tag-label"><input type="checkbox" id="tag-despair" value="4" onchange="calcTags()"><span class="tag-pts">[4分]</span> 绝境：核心生命值上限固定为 1 点</label>
+                    <label class="tag-label"><input type="checkbox" id="tag-space" value="2" onchange="calcTags()"><span class="tag-pts">[2分]</span> 有限空间：可部署位置隨機封鎖 3 個</label>
+                    <label class="tag-label"><input type="checkbox" id="tag-pressure" value="2" onchange="calcTags()"><span class="tag-pts">[2分]</span> 持续压力：每5波出现移速+30%且無賞金的泰坦</label>
+                    <label class="tag-label"><input type="checkbox" id="tag-poor-titan" value="2" onchange="calcTags()"><span class="tag-pts">[2分]</span> 贫穷泰坦：末日泰坦提供的基础资金降為 100</label>
+                    <hr style="border-color:#333; margin:8px 0;">
+                    <label class="tag-label"><input type="checkbox" id="tag-long-battle" value="2" onchange="calcTags()"><span class="tag-pts">[2分]</span> 长线作战：额外增加 5 波强大的敌人 (共 20 波)</label>
+                </div>
+            </div>
+        </div>
+        
+        <div class="level-grid" id="level-grid"></div>
+    </div>
+
+    <!-- 遊戲介面 -->
+    <div id="game-wrapper">
+        <div id="ui-panel">
+            <button onclick="returnToMenu()" style="background:#444;border:none;color:#fff;padding:5px 10px;border-radius:4px;cursor:pointer;">⬅ 返回</button>
+            <div class="stat">❤️ 核心: <span id="hp">20</span></div>
+            <div class="stat">💰 晶礦: <span id="gold">200</span></div>
+            <div style="color:#e74c3c; font-size:14px; font-weight:bold;">合約風險: <span id="game-risk-score">0</span></div>
+            <div style="color:#00e5ff;">波次: <span id="wave-count">0</span>/<span id="max-wave-count">15</span></div>
+            <button id="start-wave-btn" onclick="startNextWave()">開始下一波</button>
+        </div>
+        
+        <div id="tower-selection">
+            <button class="tower-btn active" data-type="basic" onclick="selectBuildTower('basic')">
+                <span class="t-name">🔵 基礎炮</span><span class="t-cost">$40</span>
+            </button>
+            <button class="tower-btn" data-type="rapid" onclick="selectBuildTower('rapid')">
+                <span class="t-name">🟠 機槍陣</span><span class="t-cost">$75</span>
+            </button>
+            <button class="tower-btn" data-type="sniper" onclick="selectBuildTower('sniper')">
+                <span class="t-name">🟣 狙擊槍</span><span class="t-cost">$125</span>
+            </button>
+            <button class="tower-btn" data-type="frost" onclick="selectBuildTower('frost')">
+                <span class="t-name">❄️ 冰霜塔</span><span class="t-cost">$80</span>
+            </button>
+            <button class="tower-btn" data-type="cannon" onclick="selectBuildTower('cannon')">
+                <span class="t-name">💥 加農炮</span><span class="t-cost">$105</span>
+            </button>
+            <button class="tower-btn" data-type="poison" onclick="selectBuildTower('poison')">
+                <span class="t-name">☣️ 毒液塔</span><span class="t-cost">$90</span>
+            </button>
+        </div>
+
+        <div id="game-container">
+            <canvas id="gameCanvas" width="800" height="550"></canvas>
+            
+            <!-- 塔台升級面板 UI -->
+            <div id="tower-ui-modal">
+                <div class="tui-header">
+                    <h3 class="tui-title" id="tui-name">Tower</h3>
+                    <button class="tui-close" onclick="closeTowerUI()">✖</button>
+                </div>
+                
+                <!-- 防禦塔當前實時屬性監視面板 -->
+                <div id="tui-stats">
+                    <div class="tui-stat-row">
+                        <span>⚔️ 當前傷害:</span>
+                        <span id="stat-dmg" class="tui-stat-val">0</span>
+                    </div>
+                    <div class="tui-stat-row">
+                        <span>👁️ 攻擊範圍:</span>
+                        <span id="stat-rng" class="tui-stat-val">0</span>
+                    </div>
+                    <div class="tui-stat-row">
+                        <span>⚡ 攻擊間隔:</span>
+                        <span id="stat-spd" class="tui-stat-val">0s</span>
+                    </div>
+                </div>
+
+                <button class="tui-btn" id="btn-up-dmg" onclick="buyTowerUpgrade('dmg')">
+                    <span>⚔️ 傷害 x2</span> <span class="cost" id="cost-up-dmg">$0</span>
+                </button>
+                <button class="tui-btn" id="btn-up-rng" onclick="buyTowerUpgrade('rng')">
+                    <span>👁️ 範圍 +50%</span> <span class="cost" id="cost-up-rng">$0</span>
+                </button>
+                <button class="tui-btn" id="btn-up-spd" onclick="buyTowerUpgrade('spd')">
+                    <span>⚡ 射速 +50%</span> <span class="cost" id="cost-up-spd">$0</span>
+                </button>
+                <button class="tui-btn sell" onclick="buyTowerUpgrade('sell')">
+                    <span>🔨 拆除回收</span> <span class="cost" id="cost-sell">+$0</span>
+                </button>
+            </div>
+
+            <div id="overlay-screen">
+                <h2 class="overlay-title" id="overlay-title">標題</h2>
+                <div class="overlay-msg" id="overlay-msg">訊息內容</div>
+                <div class="btn-group">
+                    <button class="action-btn" onclick="retryLevel()">重新挑戰本關</button>
+                    <button class="action-btn secondary" onclick="returnToMenu()">返回選單</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 開發者模式控制台 -->
+    <div id="dev-panel">
+        <span class="dev-title">🔧 開發者模式</span>
+        <button onclick="devAddGold()">💰 晶礦 +9999</button>
+        <button onclick="devAddHp()">❤️ 核心 999</button>
+        <button onclick="devSkipWave()">⏭️ 跳過波次</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let hp, gold, currentWave, isGameOver, inWave, frames, animationId;
+        let maxWaves = 15;
+        let mouseX = -100, mouseY = -100;
+        let selectedTowerType = 'basic';
+        let currentLevelObj = null;
+        let selectedNodeForUI = null; 
+
+        let enemies = [], enemyQueue = [], spawnTimer = 0;
+        let towers = [], bullets = [], particles = [], floatingTexts = [];
+        let waypoints = [], nodes = [];
+        const pathWidth = 46;
+        const nodeRadius = 22;
+
+        // Tag 狀態物件
+        const tags = {
+            funds: false, scarce: 0, iron: 0, bullets: 0,
+            overheat: 0, enraged: false, despair: false,
+            space: false, pressure: false, poorTitan: false,
+            limit: false, oppressed: false, longBattle: false, logistics: false,
+            upgradetime: false, unyielding: false, willpower: false, // 新增的 3 個 TAG
+            totalScore: 0
+        };
+
+        // 塔與敵人基礎數值
+        const towerConfigs = {
+            basic:  { name: "🔵 基礎炮", cost: 40,  damage: 25, range: 140, cooldown: 40,  type: 'single', color: '#4a90e2' },
+            rapid:  { name: "🟠 機槍陣", cost: 75,  damage: 6.25,  range: 240, cooldown: 10,   type: 'single', color: '#e67e22' }, 
+            sniper: { name: "🟣 狙擊槍", cost: 125, damage: 110,range: 290, cooldown: 120, type: 'single', color: '#9b59b6' }, 
+            frost:  { name: "❄️ 冰霜塔", cost: 80,  damage: 5,  range: 130, cooldown: 60,  type: 'effect', color: '#00ced1', effect: 'slow' },
+            cannon: { name: "💥 加農炮", cost: 105, damage: 60, range: 150, cooldown: 85,  type: 'splash', color: '#7f8c8d', splashRadius: 125 }, 
+            poison: { name: "☣️ 毒液塔", cost: 90,  damage: 5,  range: 130, cooldown: 50,  type: 'effect', color: '#2ecc71', effect: 'poison' } 
+        };
+
+        const enemyConfigs = {
+            normal: { hp: 90, speed: 1.2, radius: 14, color: '#ff4c4c', reward: 5, shape: 'circle' },
+            fast:   { hp: 50, speed: 2.2, radius: 11, color: '#f1c40f', reward: 6, shape: 'circle' },
+            tank:   { hp: 295,speed: 0.6, radius: 18, color: '#95a5a6', reward: 15, shape: 'circle' },
+            boss:   { hp: 1400,speed: 0.5,radius: 28, color: '#c0392b', reward: 50, shape: 'circle' },
+            triangle_core: { hp: 38, speed: 2.8, radius: 15, color: '#f39c12', reward: 8, shape: 'triangle' },
+            triangle_shard: { hp: 18, speed: 2.8, radius: 9, color: '#f1c40f', reward: 3, shape: 'triangle' },
+            healer: { hp: 160, speed: 1.0, radius: 15, color: '#1abc9c', reward: 20, name: '癒合母體', desc: '每秒恢復大量HP。', shape: 'circle' },
+            shielded: { hp: 85, speed: 0.9, radius: 16, color: '#3498db', reward: 20, name: '護盾守衛', desc: '單次受傷最高15點。', shape: 'circle' },
+            jumper: { hp: 120, speed: 1.2, radius: 13, color: '#9b59b6', reward: 20, name: '躍遷刺客', desc: '定期向前瞬移。', shape: 'circle' },
+            summoner: { hp: 215, speed: 0.7, radius: 20, color: '#e67e22', reward: 25, name: '蟲巢領主', desc: '死亡分裂小蟲。', shape: 'circle' },
+            summoned: { hp: 35, speed: 2.5, radius: 8, color: '#f39c12', reward: 2, shape: 'circle' },
+            titan: { hp: 1850, speed: 0.4, radius: 35, color: '#2c3e50', reward: 200, name: '末日泰坦', desc: '抗性：減速幅度減半，毒傷降至1/4（易傷效果仍有效）。', shape: 'circle' },
+            sp_titan: { hp: 1850, speed: 0.52, radius: 32, color: '#111', reward: 0, name: '末日泰坦 (压迫)', desc: '抗性：减速幅度减半，毒伤降至1/4（易伤效果仍有效）。', shape: 'circle' },
+            pentagon_boss: { hp: 15000, speed: 0.25, radius: 38, color: '#9b59b6', reward: 500, name: '混沌星尊 (五角形)', desc: '抗性：減速幅度減半，毒傷降至1/4（易傷效果仍有效）。', shape: 'pentagon' },
+            // 新增關卡專屬特殊怪
+            phantom: { hp: 130, speed: 2.4, radius: 13, color: '#d35400', reward: 22, name: '幽靈行者', desc: '抗性：免疫減速效果，且移動速度極快。', shape: 'circle' },
+            reflector: { hp: 180, speed: 1.0, radius: 15, color: '#e0861a', reward: 24, name: '能量折射者', desc: '抗性：免疫毒素傷害，受到砲塔攻擊時有 20% 機率完全閃避。', shape: 'circle' },
+            regenerator: { hp: 450, speed: 0.65, radius: 18, color: '#27ae60', reward: 28, name: '再生巨獸', desc: '能力：每秒自動恢復 10% 已損失的生命值。', shape: 'circle' },
+            overclocker: { hp: 220, speed: 0.95, radius: 16, color: '#d35400', reward: 26, name: '超載漫步者', desc: '超載：生命值低於 50% 時速度翻倍，且受到所有傷害降低 30%。', shape: 'circle' }
+        };
+
+        const levels = [
+            {
+                id: 1, name: "Level 1: 寧靜平原", bg: "#2a363b", pathColor: "#4e5a60", specialKey: 'healer', diffFactor: 0.6, initGold: 240,
+                desc: "蜿蜒平緩的道路，適合初學者。",
+                waypoints: [{x:0, y:80}, {x:680, y:80}, {x:680, y:280}, {x:120, y:280}, {x:120, y:480}, {x:800, y:480}],
+                nodes: [{x:90,y:150},{x:230,y:150},{x:370,y:150},{x:510,y:150},{x:610,y:150},{x:200,y:30},{x:340,y:30},{x:480,y:30},{x:600,y:30},{x:740,y:180},{x:620,y:210},{x:530,y:210},{x:390,y:210},{x:250,y:210},{x:110,y:210},{x:500,y:350},{x:360,y:350},{x:220,y:350},{x:60,y:360},{x:180,y:410},{x:310,y:410},{x:450,y:410},{x:590,y:410},{x:730,y:410},{x:350,y:530},{x:490,y:530},{x:630,y:530}]
+            },
+            {
+                id: 2, name: "Level 2: 荒蕪沙丘", bg: "#3e3222", pathColor: "#5e4b33", specialKey: 'shielded', diffFactor: 0.75, initGold: 300,
+                desc: "巨大的 U 型路線，腹地廣大。",
+                waypoints: [{x:0, y:120}, {x:680, y:120}, {x:680, y:450}, {x:120, y:450}, {x:120, y:600}],
+                nodes: [{x:100,y:50},{x:250,y:50},{x:400,y:50},{x:550,y:50},{x:100,y:190},{x:250,y:190},{x:400,y:190},{x:550,y:190},{x:100,y:285},{x:250,y:285},{x:400,y:285},{x:550,y:285},{x:250,y:380},{x:400,y:380},{x:550,y:380},{x:750,y:285},{x:750,y:140},{x:750,y:430},{x:250,y:520},{x:400,y:520},{x:550,y:520},{x:680,y:520}]
+            },
+            {
+                id: 3, name: "Level 3: 熔岩裂谷", bg: "#361616", pathColor: "#4a2525", specialKey: 'jumper', diffFactor: 0.9, initGold: 350,
+                desc: "閃電型折返路線，極度考驗佈局。",
+                waypoints: [{x:150, y:0}, {x:150, y:420}, {x:400, y:420}, {x:400, y:120}, {x:650, y:120}, {x:650, y:600}],
+                nodes: [{x:80,y:100},{x:80,y:200},{x:80,y:300},{x:80,y:400},{x:220,y:150},{x:220,y:250},{x:220,y:350},{x:280,y:490},{x:400,y:490},{x:520,y:490},{x:330,y:350},{x:330,y:250},{x:330,y:150},{x:470,y:200},{x:470,y:300},{x:470,y:400},{x:580,y:120},{x:580,y:220},{x:580,y:320},{x:580,y:420},{x:720,y:250},{x:720,y:350},{x:720,y:450}]
+            },
+            {
+                id: 4, name: "Level 4: 極寒冰原", bg: "#1a2c3a", pathColor: "#2c465e", specialKey: 'summoner', diffFactor: 1.05, initGold: 410,
+                desc: "M 字型的山脈防線，快速穿越。",
+                waypoints: [{x:0, y:450}, {x:200, y:100}, {x:400, y:450}, {x:600, y:100}, {x:800, y:450}],
+                nodes: [{x:100,y:350},{x:70,y:200},{x:200,y:180},{x:200,y:280},{x:300,y:350},{x:330,y:200},{x:400,y:360},{x:400,y:260},{x:500,y:350},{x:470,y:200},{x:600,y:180},{x:600,y:280},{x:700,y:350},{x:730,y:200},{x:200,y:30},{x:400,y:520},{x:600,y:30}]
+            },
+            {
+                id: 5, name: "Level 5: 隕石星帶", bg: "#201a30", pathColor: "#332a4e", specialKey: 'phantom', diffFactor: 1.2, initGold: 470,
+                desc: "隕石密集的真空環帶，重重迴旋。",
+                waypoints: [{x:0, y:275}, {x:680, y:275}, {x:680, y:120}, {x:120, y:120}, {x:120, y:450}, {x:800, y:450}],
+                nodes: [{x:70,y:200},{x:210,y:200},{x:350,y:200},{x:490,y:200},{x:620,y:200},{x:200,y:50},{x:340,y:50},{x:480,y:50},{x:600,y:50},{x:740,y:360},{x:620,y:360},{x:480,y:360},{x:340,y:360},{x:200,y:360},{x:200,y:510},{x:340,y:510},{x:480,y:510},{x:620,y:510}]
+            },
+            {
+                id: 6, name: "Level 6: 廢棄星港", bg: "#2d3748", pathColor: "#4a5568", specialKey: 'reflector', diffFactor: 1.35, initGold: 530,
+                desc: "迷宮般錯綜複雜的星港起降通道。",
+                waypoints: [{x:400, y:0}, {x:400, y:180}, {x:150, y:180}, {x:150, y:370}, {x:650, y:370}, {x:650, y:600}],
+                nodes: [{x:320,y:60},{x:480,y:60},{x:320,y:120},{x:480,y:120},{x:240,y:240},{x:380,y:240},{x:520,y:240},{x:80,y:260},{x:80,y:320},{x:240,y:310},{x:380,y:310},{x:520,y:310},{x:80,y:430},{x:240,y:430},{x:380,y:430},{x:520,y:430},{x:720,y:450},{x:720,y:520},{x:580,y:490}]
+            },
+            {
+                id: 7, name: "Level 7: 幽冥深淵", bg: "#1a202c", pathColor: "#2d3748", specialKey: 'regenerator', diffFactor: 1.5, initGold: 590,
+                desc: "兩道相互交纏的巨大深淵迴廊。",
+                waypoints: [{x:0, y:150}, {x:500, y:150}, {x:500, y:400}, {x:250, y:400}, {x:250, y:280}, {x:800, y:280}],
+                nodes: [{x:100,y:80},{x:240,y:80},{x:380,y:80},{x:440,y:210},{x:560,y:210},{x:560,y:330},{x:440,y:330},{x:370,y:460},{x:250,y:460},{x:130,y:460},{x:180,y:340},{x:320,y:340},{x:320,y:220},{x:180,y:220},{x:620,y:340},{x:740,y:340}]
+            },
+            {
+                id: 8, name: "Level 8: 終焉星域", bg: "#2d1a3a", pathColor: "#422854", specialKey: 'overclocker', diffFactor: 1.65, initGold: 650,
+                desc: "極度狹窄且短捷的核心樞紐防線。",
+                waypoints: [{x:150, y:0}, {x:150, y:250}, {x:650, y:250}, {x:650, y:600}],
+                nodes: [{x:80,y:100},{x:80,y:180},{x:220,y:100},{x:220,y:180},{x:320,y:310},{x:480,y:310},{x:320,y:190},{x:480,y:190},{x:580,y:370},{x:580,y:450},{x:720,y:370},{x:720,y:450},{x:220,y:310},{x:580,y:190}]
+            },
+            {
+                id: 9, name: "Final: 終極堡壘", bg: "#111", pathColor: "#2a1515", specialKey: 'titan', isBoss: true, diffFactor: 1.0, initGold: 200,
+                desc: "敵人環繞地圖邊緣直搗核心！",
+                waypoints: [{x:0, y:60}, {x:740, y:60}, {x:740, y:490}, {x:60, y:490}, {x:60, y:180}, {x:620, y:180}, {x:620, y:380}, {x:180,y:380},{x:180,y:280},{x:400,y:280}],
+                nodes: [{x:100,y:120},{x:250,y:120},{x:400,y:120},{x:550,y:120},{x:670,y:120},{x:670,y:250},{x:670,y:380},{x:600,y:430},{x:450,y:430},{x:300,y:430},{x:150,y:430},{x:120,y:330},{x:120,y:230},{x:200,y:230},{x:350,y:230},{x:500,y:230},{x:560,y:230},{x:560,y:320},{x:450,y:330},{x:300,y:330},{x:230,y:330},{x:300,y:280},{x:500,y:280}]
+            }
+        ];
+
+        function generateWaves(levelId, specialKey) {
+            if (levelId === 1) {
+                return [
+                    [{t: 'normal', c: 4, int: 80}], // 1
+                    [{t: 'normal', c: 5, int: 70}, {t: 'fast', c: 1, int: 60}], // 2
+                    [{t: 'normal', c: 5, int: 60}], // 3
+                    [{t: 'fast', c: 6, int: 50}], // 4
+                    [{t: 'tank', c: 1, int: 100}, {t: 'normal', c: 3, int: 60}], // 5
+                    [{t: 'normal', c: 8, int: 45}, {t: specialKey, c: 1, int: 80}], // 6
+                    [{t: 'fast', c: 10, int: 40}], // 7
+                    [{t: 'tank', c: 2, int: 80}, {t: 'fast', c: 4, int: 45}], // 8
+                    [{t: 'normal', c: 6, int: 40}, {t: specialKey, c: 2, int: 70}], // 9
+                    [{t: 'boss', c: 1, int: 120}, {t: 'normal', c: 4, int: 50}], // 10
+                    [{t: 'tank', c: 4, int: 70}, {t: specialKey, c: 1, int: 60}], // 11
+                    [{t: 'fast', c: 10, int: 35}, {t: 'boss', c: 1, int: 90}], // 12
+                    [{t: 'boss', c: 1, int: 100}, {t: 'tank', c: 2, int: 80}], // 13
+                    [{t: 'tank', c: 5, int: 60}, {t: 'fast', c: 8, int: 30}], // 14
+                    [{t: 'boss', c: 1, int: 120}, {t: 'tank', c: 3, int: 60}, {t: specialKey, c: 2, int: 60}], // 15
+                    [{t: 'tank', c: 4, int: 70}, {t: 'boss', c: 1, int: 100}, {t: 'fast', c: 5, int: 45}], // 16
+                    [{t: 'triangle_core', c: 8, int: 40}, {t: specialKey, c: 2, int: 60}], // 17
+                    [{t: 'healer', c: 1, int: 120}, {t: 'tank', c: 5, int: 60}, {t: 'boss', c: 1, int: 100}], // 18
+                    [{t: 'fast', c: 12, int: 35}, {t: 'jumper', c: 2, int: 60}, {t: 'summoner', c: 1, int: 90}], // 19
+                    [{t: 'titan', c: 1, int: 180}, {t: 'boss', c: 1, int: 120}, {t: 'triangle_core', c: 4, int: 40}] // 20
+                ];
+            }
+            if (levelId === 2) {
+                return [
+                    [{t: 'normal', c: 6, int: 70}], // 1
+                    [{t: 'normal', c: 7, int: 60}, {t: 'fast', c: 2, int: 50}], // 2
+                    [{t: 'normal', c: 6, int: 50}, {t: 'triangle_core', c: 1, int: 70}], // 3
+                    [{t: 'fast', c: 10, int: 40}], // 4
+                    [{t: 'tank', c: 2, int: 90}, {t: 'normal', c: 4, int: 50}], // 5
+                    [{t: 'normal', c: 10, int: 40}, {t: 'triangle_core', c: 2, int: 50}, {t: specialKey, c: 1, int: 70}], // 6
+                    [{t: 'fast', c: 12, int: 35}, {t: specialKey, c: 1, int: 60}], // 7
+                    [{t: 'tank', c: 3, int: 80}, {t: 'fast', c: 6, int: 40}], // 8
+                    [{t: 'normal', c: 8, int: 35}, {t: 'triangle_core', c: 4, int: 45}, {t: specialKey, c: 2, int: 60}], // 9
+                    [{t: 'boss', c: 1, int: 110}, {t: 'normal', c: 6, int: 40}, {t: specialKey, c: 1, int: 80}], // 10
+                    [{t: 'tank', c: 5, int: 60}, {t: specialKey, c: 2, int: 50}], // 11
+                    [{t: 'fast', c: 14, int: 28}, {t: 'triangle_core', c: 5, int: 35}, {t: 'boss', c: 1, int: 80}], // 12
+                    [{t: 'boss', c: 1, int: 90}, {t: 'tank', c: 3, int: 70}, {t: specialKey, c: 2, int: 60}], // 13
+                    [{t: 'tank', c: 7, int: 50}, {t: 'fast', c: 10, int: 25}], // 14
+                    [{t: 'boss', c: 1, int: 110}, {t: 'triangle_core', c: 6, int: 30}, {t: 'tank', c: 5, int: 50}, {t: specialKey, c: 3, int: 50}], // 15
+                    [{t: 'tank', c: 6, int: 60}, {t: 'boss', c: 1, int: 90}, {t: 'fast', c: 8, int: 40}], // 16
+                    [{t: 'triangle_core', c: 10, int: 35}, {t: specialKey, c: 3, int: 50}], // 17
+                    [{t: 'healer', c: 2, int: 100}, {t: 'tank', c: 7, int: 50}, {t: 'boss', c: 1, int: 90}], // 18
+                    [{t: 'fast', c: 15, int: 30}, {t: 'jumper', c: 3, int: 50}, {t: 'summoner', c: 2, int: 80}], // 19
+                    [{t: 'titan', c: 1, int: 150}, {t: 'boss', c: 2, int: 100}, {t: 'triangle_core', c: 6, int: 35}] // 20
+                ];
+            }
+            if (levelId === 3) {
+                return [
+                    [{t: 'normal', c: 8, int: 60}], // 1
+                    [{t: 'normal', c: 8, int: 50}, {t: 'fast', c: 2, int: 45}], // 2
+                    [{t: 'normal', c: 7, int: 45}, {t: 'triangle_core', c: 2, int: 60}], // 3
+                    [{t: 'fast', c: 12, int: 35}], // 4
+                    [{t: 'tank', c: 2, int: 90}, {t: 'normal', c: 5, int: 40}], // 5
+                    [{t: 'normal', c: 12, int: 32}, {t: 'triangle_core', c: 4, int: 40}, {t: specialKey, c: 1, int: 60}], // 6
+                    [{t: 'fast', c: 16, int: 28}, {t: specialKey, c: 1, int: 50}], // 7
+                    [{t: 'tank', c: 5, int: 70}, {t: 'fast', c: 8, int: 32}], // 8
+                    [{t: 'normal', c: 9, int: 22}, {t: 'triangle_core', c: 6, int: 32}, {t: specialKey, c: 2, int: 50}], // 9
+                    [{t: 'boss', c: 1, int: 100}, {t: 'normal', c: 8, int: 30}, {t: specialKey, c: 1, int: 80}], // 10
+                    [{t: 'tank', c: 8, int: 50}, {t: specialKey, c: 2, int: 45}], // 11
+                    [{t: 'fast', c: 18, int: 20}, {t: 'triangle_core', c: 8, int: 24}, {t: 'boss', c: 1, int: 70}], // 12
+                    [{t: 'boss', c: 1, int: 80}, {t: 'tank', c: 4, int: 60}, {t: specialKey, c: 2, int: 60}], // 13
+                    [{t: 'tank', c: 9, int: 42}, {t: 'fast', c: 12, int: 20}], // 14
+                    [{t: 'boss', c: 1, int: 100}, {t: 'triangle_core', c: 10, int: 20}, {t: 'tank', c: 6, int: 45}, {t: specialKey, c: 3, int: 40}], // 15
+                    [{t: 'tank', c: 8, int: 50}, {t: 'boss', c: 1, int: 80}, {t: 'fast', c: 12, int: 30}], // 16
+                    [{t: 'triangle_core', c: 12, int: 30}, {t: specialKey, c: 3, int: 45}], // 17
+                    [{t: 'healer', c: 2, int: 90}, {t: 'tank', c: 9, int: 45}, {t: 'boss', c: 2, int: 80}], // 18
+                    [{t: 'fast', c: 18, int: 25}, {t: 'jumper', c: 4, int: 45}, {t: 'summoner', c: 2, int: 70}], // 19
+                    [{t: 'titan', c: 1, int: 130}, {t: 'boss', c: 2, int: 80}, {t: 'triangle_core', c: 8, int: 30}, {t: 'pentagon_boss', c: 1, int: 300}] // 20
+                ];
+            }
+            if (levelId === 4) {
+                return [
+                    [{t: 'normal', c: 9, int: 55}], // 1
+                    [{t: 'normal', c: 10, int: 45}, {t: 'fast', c: 3, int: 40}], // 2
+                    [{t: 'normal', c: 8, int: 40}, {t: 'triangle_core', c: 3, int: 50}], // 3
+                    [{t: 'fast', c: 15, int: 35}], // 4
+                    [{t: 'tank', c: 3, int: 85}, {t: 'normal', c: 6, int: 35}], // 5
+                    [{t: 'normal', c: 14, int: 30}, {t: 'triangle_core', c: 5, int: 38}, {t: specialKey, c: 1, int: 55}], // 6
+                    [{t: 'fast', c: 18, int: 25}, {t: specialKey, c: 1, int: 45}], // 7
+                    [{t: 'tank', c: 6, int: 65}, {t: 'fast', c: 10, int: 30}], // 8
+                    [{t: 'normal', c: 10, int: 20}, {t: 'triangle_core', c: 8, int: 30}, {t: specialKey, c: 2, int: 50}], // 9
+                    [{t: 'boss', c: 1, int: 95}, {t: 'normal', c: 10, int: 28}, {t: specialKey, c: 1, int: 75}], // 10
+                    [{t: 'tank', c: 10, int: 45}, {t: specialKey, c: 3, int: 40}], // 11
+                    [{t: 'fast', c: 20, int: 18}, {t: 'triangle_core', c: 10, int: 20}, {t: 'boss', c: 1, int: 60}], // 12
+                    [{t: 'boss', c: 1, int: 80}, {t: 'tank', c: 5, int: 50}, {t: specialKey, c: 2, int: 55}], // 13
+                    [{t: 'tank', c: 10, int: 38}, {t: 'fast', c: 15, int: 16}], // 14
+                    [{t: 'boss', c: 1, int: 90}, {t: 'triangle_core', c: 12, int: 20}, {t: 'tank', c: 8, int: 40}, {t: specialKey, c: 4, int: 38}], // 15
+                    [{t: 'tank', c: 10, int: 45}, {t: 'boss', c: 2, int: 80}, {t: 'fast', c: 14, int: 25}], // 16
+                    [{t: 'triangle_core', c: 15, int: 25}, {t: specialKey, c: 4, int: 40}], // 17
+                    [{t: 'healer', c: 3, int: 80}, {t: 'tank', c: 11, int: 40}, {t: 'boss', c: 2, int: 70}], // 18
+                    [{t: 'fast', c: 22, int: 20}, {t: 'jumper', c: 5, int: 40}, {t: 'summoner', c: 3, int: 60}], // 19
+                    [{t: 'titan', c: 1, int: 120}, {t: 'boss', c: 2, int: 70}, {t: 'triangle_core', c: 10, int: 25}, {t: 'pentagon_boss', c: 1, int: 300}] // 20
+                ];
+            }
+            if (levelId === 5) {
+                return [
+                    [{t: 'normal', c: 10, int: 50}], // 1
+                    [{t: 'normal', c: 12, int: 40}, {t: 'fast', c: 4, int: 35}], // 2
+                    [{t: 'normal', c: 10, int: 35}, {t: 'triangle_core', c: 4, int: 45}], // 3
+                    [{t: 'fast', c: 18, int: 28}], // 4
+                    [{t: 'tank', c: 4, int: 80}, {t: 'normal', c: 8, int: 32}], // 5
+                    [{t: 'normal', c: 16, int: 28}, {t: 'triangle_core', c: 6, int: 35}, {t: specialKey, c: 1, int: 50}], // 6
+                    [{t: 'fast', c: 20, int: 22}, {t: specialKey, c: 2, int: 40}], // 7
+                    [{t: 'tank', c: 7, int: 60}, {t: 'fast', c: 12, int: 28}], // 8
+                    [{t: 'normal', c: 12, int: 18}, {t: 'triangle_core', c: 9, int: 28}, {t: specialKey, c: 3, int: 45}], // 9
+                    [{t: 'boss', c: 1, int: 90}, {t: 'normal', c: 12, int: 25}, {t: specialKey, c: 2, int: 70}], // 10
+                    [{t: 'tank', c: 11, int: 40}, {t: specialKey, c: 3, int: 35}], // 11
+                    [{t: 'fast', c: 22, int: 16}, {t: 'triangle_core', c: 11, int: 18}, {t: 'boss', c: 1, int: 55}], // 12
+                    [{t: 'boss', c: 1, int: 75}, {t: 'tank', c: 6, int: 45}, {t: specialKey, c: 3, int: 50}], // 13
+                    [{t: 'tank', c: 12, int: 35}, {t: 'fast', c: 16, int: 14}], // 14
+                    [{t: 'boss', c: 1, int: 85}, {t: 'triangle_core', c: 14, int: 18}, {t: 'tank', c: 9, int: 35}, {t: specialKey, c: 4, int: 35}], // 15
+                    [{t: 'tank', c: 12, int: 40}, {t: 'boss', c: 2, int: 75}, {t: 'fast', c: 16, int: 20}], // 16
+                    [{t: 'triangle_core', c: 18, int: 20}, {t: specialKey, c: 4, int: 35}], // 17
+                    [{t: 'healer', c: 3, int: 75}, {t: 'tank', c: 13, int: 35}, {t: 'boss', c: 2, int: 65}], // 18
+                    [{t: 'fast', c: 25, int: 16}, {t: 'jumper', c: 6, int: 35}, {t: 'summoner', c: 4, int: 55}], // 19
+                    [{t: 'titan', c: 1, int: 115}, {t: 'boss', c: 3, int: 65}, {t: 'triangle_core', c: 10, int: 20}, {t: 'pentagon_boss', c: 1, int: 300}] // 20
+                ];
+            }
+            if (levelId === 6) {
+                return [
+                    [{t: 'normal', c: 12, int: 45}], // 1
+                    [{t: 'normal', c: 14, int: 35}, {t: 'fast', c: 6, int: 30}], // 2
+                    [{t: 'normal', c: 12, int: 30}, {t: 'triangle_core', c: 5, int: 40}], // 3
+                    [{t: 'fast', c: 22, int: 24}], // 4
+                    [{t: 'tank', c: 5, int: 75}, {t: 'normal', c: 10, int: 28}], // 5
+                    [{t: 'normal', c: 18, int: 25}, {t: 'triangle_core', c: 8, int: 30}, {t: specialKey, c: 2, int: 45}], // 6
+                    [{t: 'fast', c: 24, int: 20}, {t: specialKey, c: 2, int: 35}], // 7
+                    [{t: 'tank', c: 8, int: 55}, {t: 'fast', c: 14, int: 24}], // 8
+                    [{t: 'normal', c: 14, int: 16}, {t: 'triangle_core', c: 10, int: 24}, {t: specialKey, c: 3, int: 40}], // 9
+                    [{t: 'boss', c: 1, int: 85}, {t: 'normal', c: 14, int: 22}, {t: specialKey, c: 2, int: 65}], // 10
+                    [{t: 'tank', c: 12, int: 36}, {t: specialKey, c: 4, int: 32}], // 11
+                    [{t: 'fast', c: 25, int: 14}, {t: 'triangle_core', c: 12, int: 16}, {t: 'boss', c: 1, int: 50}], // 12
+                    [{t: 'boss', c: 1, int: 70}, {t: 'tank', c: 7, int: 40}, {t: specialKey, c: 3, int: 45}], // 13
+                    [{t: 'tank', c: 14, int: 32}, {t: 'fast', c: 18, int: 12}], // 14
+                    [{t: 'boss', c: 2, int: 80}, {t: 'triangle_core', c: 16, int: 16}, {t: 'tank', c: 10, int: 32}, {t: specialKey, c: 5, int: 32}], // 15
+                    [{t: 'tank', c: 14, int: 35}, {t: 'boss', c: 2, int: 70}, {t: 'fast', c: 18, int: 16}], // 16
+                    [{t: 'triangle_core', c: 20, int: 18}, {t: specialKey, c: 5, int: 30}], // 17
+                    [{t: 'healer', c: 4, int: 70}, {t: 'tank', c: 15, int: 30}, {t: 'boss', c: 2, int: 60}], // 18
+                    [{t: 'fast', c: 28, int: 14}, {t: 'jumper', c: 7, int: 30}, {t: 'summoner', c: 4, int: 50}], // 19
+                    [{t: 'titan', c: 1, int: 110}, {t: 'boss', c: 3, int: 60}, {t: 'triangle_core', c: 10, int: 18}, {t: 'pentagon_boss', c: 1, int: 300}] // 20
+                ];
+            }
+            if (levelId === 7) {
+                return [
+                    [{t: 'normal', c: 14, int: 40}], // 1
+                    [{t: 'normal', c: 16, int: 30}, {t: 'fast', c: 8, int: 25}], // 2
+                    [{t: 'normal', c: 14, int: 25}, {t: 'triangle_core', c: 7, int: 35}], // 3
+                    [{t: 'fast', c: 26, int: 20}], // 4
+                    [{t: 'tank', c: 6, int: 70}, {t: 'normal', c: 12, int: 25}], // 5
+                    [{t: 'normal', c: 20, int: 22}, {t: 'triangle_core', c: 10, int: 25}, {t: specialKey, c: 2, int: 40}], // 6
+                    [{t: 'fast', c: 28, int: 18}, {t: specialKey, c: 3, int: 30}], // 7
+                    [{t: 'tank', c: 10, int: 50}, {t: 'fast', c: 16, int: 20}], // 8
+                    [{t: 'normal', c: 16, int: 14}, {t: 'triangle_core', c: 12, int: 20}, {t: specialKey, c: 4, int: 35}], // 9
+                    [{t: 'boss', c: 1, int: 80}, {t: 'normal', c: 16, int: 20}, {t: specialKey, c: 3, int: 60}], // 10
+                    [{t: 'tank', c: 14, int: 32}, {t: specialKey, c: 4, int: 30}], // 11
+                    [{t: 'fast', c: 28, int: 12}, {t: 'triangle_core', c: 14, int: 14}, {t: 'boss', c: 2, int: 45}], // 12
+                    [{t: 'boss', c: 2, int: 65}, {t: 'tank', c: 8, int: 36}, {t: specialKey, c: 4, int: 40}], // 13
+                    [{t: 'tank', c: 16, int: 28}, {t: 'fast', c: 20, int: 10}], // 14
+                    [{t: 'boss', c: 2, int: 75}, {t: 'triangle_core', c: 18, int: 14}, {t: 'tank', c: 12, int: 28}, {t: specialKey, c: 6, int: 28}], // 15
+                    [{t: 'tank', c: 16, int: 32}, {t: 'boss', c: 2, int: 65}, {t: 'fast', c: 22, int: 12}], // 16
+                    [{t: 'triangle_core', c: 22, int: 16}, {t: specialKey, c: 5, int: 28}], // 17
+                    [{t: 'healer', c: 4, int: 65}, {t: 'tank', c: 17, int: 28}, {t: 'boss', c: 3, int: 55}], // 18
+                    [{t: 'fast', c: 32, int: 12}, {t: 'jumper', c: 8, int: 25}, {t: 'summoner', c: 5, int: 45}], // 19
+                    [{t: 'titan', c: 1, int: 100}, {t: 'boss', c: 3, int: 55}, {t: 'triangle_core', c: 12, int: 16}, {t: 'pentagon_boss', c: 1, int: 300}] // 20
+                ];
+            }
+            if (levelId === 8) {
+                return [
+                    [{t: 'normal', c: 16, int: 35}], // 1
+                    [{t: 'normal', c: 18, int: 25}, {t: 'fast', c: 10, int: 20}], // 2
+                    [{t: 'normal', c: 16, int: 20}, {t: 'triangle_core', c: 9, int: 30}], // 3
+                    [{t: 'fast', c: 30, int: 16}], // 4
+                    [{t: 'tank', c: 8, int: 60}, {t: 'normal', c: 15, int: 20}], // 5
+                    [{t: 'normal', c: 24, int: 18}, {t: 'triangle_core', c: 12, int: 20}, {t: specialKey, c: 3, int: 35}], // 6
+                    [{t: 'fast', c: 32, int: 14}, {t: specialKey, c: 4, int: 25}], // 7
+                    [{t: 'tank', c: 12, int: 45}, {t: 'fast', c: 20, int: 16}], // 8
+                    [{t: 'normal', c: 18, int: 12}, {t: 'triangle_core', c: 15, int: 16}, {t: specialKey, c: 5, int: 30}], // 9
+                    [{t: 'boss', c: 2, int: 70}, {t: 'normal', c: 18, int: 16}, {t: specialKey, c: 4, int: 50}], // 10
+                    [{t: 'tank', c: 16, int: 28}, {t: specialKey, c: 5, int: 25}], // 11
+                    [{t: 'fast', c: 32, int: 10}, {t: 'triangle_core', c: 16, int: 12}, {t: 'boss', c: 2, int: 40}], // 12
+                    [{t: 'boss', c: 2, int: 60}, {t: 'tank', c: 10, int: 32}, {t: specialKey, c: 5, int: 35}], // 13
+                    [{t: 'tank', c: 18, int: 24}, {t: 'fast', c: 24, int: 8}], // 14
+                    [{t: 'boss', c: 3, int: 70}, {t: 'triangle_core', c: 22, int: 12}, {t: 'tank', c: 14, int: 24}, {t: specialKey, c: 7, int: 24}], // 15
+                    [{t: 'tank', c: 18, int: 30}, {t: 'boss', c: 3, int: 60}, {t: 'fast', c: 26, int: 10}], // 16
+                    [{t: 'triangle_core', c: 25, int: 14}, {t: specialKey, c: 6, int: 25}], // 17
+                    [{t: 'healer', c: 5, int: 60}, {t: 'tank', c: 20, int: 25}, {t: 'boss', c: 3, int: 50}], // 18
+                    [{t: 'fast', c: 36, int: 10}, {t: 'jumper', c: 9, int: 20}, {t: 'summoner', c: 6, int: 40}], // 19
+                    [{t: 'titan', c: 2, int: 90}, {t: 'boss', c: 4, int: 50}, {t: 'triangle_core', c: 15, int: 12}, {t: 'pentagon_boss', c: 2, int: 300}] // 20
+                ];
+            }
+            // Final Level (Level 9): 終極堡壘
+            return [
+                [{t: 'normal', c: 8, int: 60}], // 1
+                [{t: 'normal', c: 10, int: 50}, {t: 'fast', c: 2, int: 40}], // 2
+                [{t: 'normal', c: 8, int: 45}, {t: 'triangle_core', c: 2, int: 50}], // 3
+                [{t: 'fast', c: 15, int: 35}], // 4
+                [{t: 'tank', c: 2, int: 90}, {t: 'normal', c: 6, int: 40}], // 5
+                [{t: 'normal', c: 15, int: 30}, {t: 'triangle_core', c: 5, int: 40}, {t: specialKey, c: 1, int: 60}], // 6
+                [{t: 'fast', c: 20, int: 25}, {t: specialKey, c: 1, int: 50}], // 7
+                [{t: 'tank', c: 6, int: 70}, {t: 'fast', c: 10, int: 30}], // 8
+                [{t: 'normal', c: 10, int: 20}, {t: 'triangle_core', c: 8, int: 30}, {t: specialKey, c: 3, int: 50}], // 9
+                [{t: 'boss', c: 1, int: 100}, {t: 'normal', c: 10, int: 30},{t: specialKey, c: 1, int: 80}], // 10
+                [{t: 'tank', c: 10, int: 45}, {t: specialKey, c: 3, int: 40}], // 11
+                [{t: 'fast', c: 20, int: 18}, {t: 'triangle_core', c: 10, int: 20},{t: 'boss', c: 1, int: 60}], // 12
+                [{t: 'boss', c: 1, int: 80}, {t: 'tank', c: 5, int: 50}, {t: specialKey, c: 2, int: 60}], // 13
+                [{t: 'tank', c: 10, int: 40}, {t: 'fast', c: 15, int: 15}], // 14
+                [{t: 'boss', c: 1, int: 100}, {t: 'triangle_core', c: 12, int: 20}, {t: 'tank', c: 8, int: 40}, {t: specialKey, c: 4, int: 40}], // 15
+                // --- 以下為長線作戰 (Long Battle) 額外的 5 波 ---
+                [{t: 'tank', c: 12, int: 35}, {t: 'boss', c: 2, int: 90}, {t: 'fast', c: 10, int: 10},{t: specialKey, c: 2, int: 30}], // 16
+                [{t: 'triangle_core', c: 20, int: 15}, {t: specialKey, c: 5, int: 30}], // 17
+                [{t: 'healer', c: 4, int: 60}, {t: 'tank', c: 15, int: 30}, {t: 'boss', c: 2, int: 80},{t: specialKey, c: 3, int: 30}], // 18
+                [{t: 'fast', c: 30, int: 10}, {t: 'jumper', c: 8, int: 25}, {t: 'summoner', c: 5, int: 50},{t: specialKey, c: 6, int: 60}], // 19
+                [{t: 'titan', c: 1, int: 120}, {t: 'boss', c: 3, int: 60}, {t: 'triangle_core', c: 10, int: 20}, {t: 'pentagon_boss', c: 1, int: 300}] // 20
+            ];
+        }
+
+        function getTowerCount(type) {
+            return towers.filter(t => t.type === type).length;
+        }
+
+        function toggleTagMenu() {
+            const panel = document.getElementById('tag-panel');
+            panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        }
+        
+        function calcTags() {
+            tags.funds = document.getElementById('tag-funds').checked;
+            const scarceNode = document.querySelector('input[name="tag-scarce"]:checked');
+            tags.scarce = scarceNode ? parseInt(scarceNode.value) : 0;
+            const ironNode = document.querySelector('input[name="tag-iron"]:checked');
+            tags.iron = ironNode ? parseInt(ironNode.value) : 0;
+            const bulletsNode = document.querySelector('input[name="tag-bullets"]:checked');
+            tags.bullets = bulletsNode ? parseInt(bulletsNode.value) : 0;
+            const overheatNode = document.querySelector('input[name="tag-overheat"]:checked');
+            tags.overheat = overheatNode ? parseInt(overheatNode.value) : 0;
+
+            tags.enraged = document.getElementById('tag-enraged').checked;
+            tags.despair = document.getElementById('tag-despair').checked;
+            tags.space = document.getElementById('tag-space').checked;
+            tags.pressure = document.getElementById('tag-pressure').checked;
+            tags.poorTitan = document.getElementById('tag-poor-titan').checked;
+
+            tags.limit = document.getElementById('tag-limit').checked;
+            tags.oppressed = document.getElementById('tag-oppressed').checked;
+            tags.longBattle = document.getElementById('tag-long-battle').checked;
+            
+            const tagLogistics = document.getElementById('tag-logistics');
+            const labelLogistics = document.getElementById('label-logistics');
+            if (!tags.longBattle) {
+                tagLogistics.checked = false;
+                tagLogistics.disabled = true;
+                tags.logistics = false;
+                if (labelLogistics) {
+                    labelLogistics.style.opacity = '0.4';
+                    labelLogistics.style.cursor = 'not-allowed';
+                }
+            } else {
+                tagLogistics.disabled = false;
+                tags.logistics = tagLogistics.checked;
+                if (labelLogistics) {
+                    labelLogistics.style.opacity = '1';
+                    labelLogistics.style.cursor = 'pointer';
+                }
+            }
+
+            // 新增的三個合約 Tag 讀取
+            tags.upgradetime = document.getElementById('tag-upgradetime').checked;
+            tags.unyielding = document.getElementById('tag-unyielding').checked;
+            tags.willpower = document.getElementById('tag-willpower').checked;
+
+            let score = 0;
+            if(tags.funds) score += 1;
+            if(scarceNode && scarceNode.dataset.score) score += parseInt(scarceNode.dataset.score);
+            if(ironNode && ironNode.dataset.score) score += parseInt(ironNode.dataset.score);
+            if(bulletsNode && bulletsNode.dataset.score) score += parseInt(bulletsNode.dataset.score);
+            if(overheatNode && overheatNode.dataset.score) score += parseInt(overheatNode.dataset.score);
+            if(tags.enraged) score += 2;
+            if(tags.despair) score += 4;
+            if(tags.space) score += 2;
+            if(tags.pressure) score += 2;
+            if(tags.poorTitan) score += 2;
+            if(tags.limit) score += 1;
+            if(tags.oppressed) score += 1;
+            if(tags.longBattle) score += 2;
+            if(tags.logistics) score += 2;
+            if(tags.upgradetime) score += 1;
+            if(tags.unyielding) score += 1;
+            if(tags.willpower) score += 1;
+
+            tags.totalScore = score;
+            document.getElementById('main-score-display').innerText = score;
+            if(document.getElementById('game-risk-score')) {
+                document.getElementById('game-risk-score').innerText = score;
+            }
+
+            updateTowerButtonsUI();
+        }
+
+        function updateTowerButtonsUI() {
+            const types = ['basic', 'rapid', 'sniper', 'frost', 'cannon', 'poison'];
+            types.forEach(type => {
+                const btn = document.querySelector(`.tower-btn[data-type="${type}"]`);
+                if (btn) {
+                    const count = getTowerCount(type);
+                    const limitText = tags.limit ? ` (${count}/8)` : '';
+                    const config = towerConfigs[type];
+                    const nameSpan = btn.querySelector('.t-name');
+                    if (nameSpan) {
+                        nameSpan.innerText = `${config.name}${limitText}`;
+                    }
+                }
+            });
+        }
+
+        function initMainMenu() {
+            const grid = document.getElementById('level-grid');
+            grid.innerHTML = '';
+            levels.forEach((lvl, index) => {
+                const sEnemy = enemyConfigs[lvl.specialKey];
+                const card = document.createElement('div');
+                card.className = `level-card ${lvl.isBoss ? 'boss-level' : ''}`;
+                card.innerHTML = `<div class="level-title">${lvl.name}</div><div class="level-desc">${lvl.desc}</div>
+                    <div class="special-enemy-info"><div class="special-name">⚠️ 專屬威脅：${sEnemy.name}</div><div>${sEnemy.desc}</div></div>`;
+                card.onclick = () => loadLevel(index);
+                grid.appendChild(card);
+            });
+            calcTags();
+        }
+
+        function loadLevel(index) {
+            currentLevelObj = levels[index];
+            waypoints = currentLevelObj.waypoints;
+            nodes = currentLevelObj.nodes.map(n => ({x: n.x, y: n.y, tower: null, disabled: false}));
+            
+            document.getElementById('main-menu').style.display = 'none'; 
+            document.getElementById('game-wrapper').style.display = 'block'; 
+            document.getElementById('overlay-screen').style.display = 'none';
+            
+            resetGameState(); animate();
+        }
+
+        function resetGameState() {
+            if (animationId) cancelAnimationFrame(animationId);
+            closeTowerUI();
+            
+            let baseGold = (currentLevelObj && currentLevelObj.initGold !== undefined) ? currentLevelObj.initGold : 200;
+            gold = baseGold - (tags.funds ? 30 : 0); 
+            hp = tags.despair ? 1 : 20; 
+            
+            if (tags.space) {
+                let available = [...nodes];
+                for(let i=0; i<3; i++) {
+                    if(available.length === 0) break;
+                    let idx = Math.floor(Math.random() * available.length);
+                    available[idx].disabled = true;
+                    available.splice(idx, 1);
+                }
+            }
+            
+            currentWave = 0; isGameOver = false; inWave = false; frames = 0;
+            enemies = []; enemyQueue = []; towers = []; bullets = []; particles = []; floatingTexts = [];
+            
+            maxWaves = tags.longBattle ? 20 : 15;
+
+            document.getElementById('hp').innerText = hp; 
+            document.getElementById('gold').innerText = gold;
+            document.getElementById('game-risk-score').innerText = tags.totalScore;
+            document.getElementById('wave-count').innerText = currentWave;
+            document.getElementById('max-wave-count').innerText = maxWaves;
+            document.getElementById('start-wave-btn').disabled = false; 
+            document.getElementById('start-wave-btn').innerText = "開始第一波";
+            
+            document.getElementById('gameCanvas').style.backgroundColor = currentLevelObj.bg;
+            updateTowerButtonsUI();
+        }
+
+        function returnToMenu() {
+            if (animationId) cancelAnimationFrame(animationId);
+            document.getElementById('game-wrapper').style.display = 'none'; 
+            document.getElementById('main-menu').style.display = 'flex';
+        }
+        function retryLevel() { loadLevel(levels.indexOf(currentLevelObj)); }
+
+        function selectBuildTower(type) {
+            selectedTowerType = type;
+            document.querySelectorAll('#tower-selection .tower-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if(btn.dataset.type === type) btn.classList.add('active');
+            });
+            closeTowerUI();
+        }
+
+        class Enemy {
+            constructor(type, hpMultiplier, startWaypoint = 0, startX = null, startY = null) {
+                const config = enemyConfigs[type];
+                this.type = type; this.waypointIndex = startWaypoint;
+                
+                if (startX !== null && startY !== null) { 
+                    this.x = startX; this.y = startY; 
+                } else {
+                    if (waypoints[0] && waypoints[0].y < 50) {
+                        this.x = waypoints[0].x;
+                        this.y = waypoints[0].y - 30;
+                    } else {
+                        this.x = waypoints[0].x - 30;
+                        this.y = waypoints[0].y;
+                    }
+                }
+                
+                this.baseSpeed = config.speed;
+                
+                let ironMult = tags.iron === 1 ? 1.15 : tags.iron === 2 ? 1.30 : tags.iron === 3 ? 1.45 : tags.iron === 4 ? 1.60 : 1;
+                this.maxHp = config.hp * hpMultiplier * ironMult;
+                this.currentHp = this.maxHp;
+                
+                this.radius = config.radius; this.color = config.color; this.shape = config.shape || 'circle';
+                
+                let baseRew = config.reward;
+                if(this.type === 'titan' && tags.poorTitan) baseRew = 100;
+                if(this.type === 'sp_titan') baseRew = 0; 
+                let scarceMult = tags.scarce === 2 ? 0.9 : tags.scarce === 3 ? 0.8 : tags.scarce === 4 ? 0.7 : 1;
+                
+                let levelRewardMult = 1.0;
+                if (currentLevelObj) {
+                    if (currentLevelObj.id === 5) levelRewardMult = 1.125;
+                    else if (currentLevelObj.id === 6) levelRewardMult = 1.25;
+                    else if (currentLevelObj.id === 7) levelRewardMult = 1.375;
+                    else if (currentLevelObj.id === 8) levelRewardMult = 1.5;
+                }
+                this.reward = Math.ceil(baseRew * scarceMult * levelRewardMult);
+
+                this.speedModifier = 1.0; this.slowTimer = 0; this.poisonTimer = 0; this.poisonTickTimer = 0; this.angle = 0;
+
+                this.oppressionStacks = 0;
+                this.lastAttackedFrame = 0;
+                
+                // Tag: 不屈 標記，用於判定是否觸發過鎖血
+                this.hasResistedDeath = false;
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.fillStyle = this.poisonTimer > 0 ? '#2ecc71' : (this.slowTimer > 0 ? '#00ced1' : this.color);
+                
+                if (this.shape === 'triangle') {
+                    const target = waypoints[this.waypointIndex + 1] || waypoints[this.waypointIndex];
+                    this.angle = Math.atan2(target.y - this.y, target.x - this.x);
+                    ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(this.angle);
+                    ctx.moveTo(this.radius, 0); ctx.lineTo(-this.radius, this.radius * 0.8); ctx.lineTo(-this.radius, -this.radius * 0.8);
+                    ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+                } else if (this.shape === 'pentagon') {
+                    const target = waypoints[this.waypointIndex + 1] || waypoints[this.waypointIndex];
+                    this.angle = Math.atan2(target.y - this.y, target.x - this.x);
+                    ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(this.angle);
+                    ctx.beginPath();
+                    for (let i = 0; i < 5; i++) {
+                        const angle = (i * 2 * Math.PI) / 5 - Math.PI / 2;
+                        const px = this.radius * Math.cos(angle);
+                        const py = this.radius * Math.sin(angle);
+                        if (i === 0) ctx.moveTo(px, py);
+                        else ctx.lineTo(px, py);
+                    }
+                    ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.stroke();
+                    
+                    ctx.fillStyle = '#ff4c4c';
+                    ctx.beginPath();
+                    for (let i = 0; i < 5; i++) {
+                        const angle = (i * 2 * Math.PI) / 5 - Math.PI / 2;
+                        const px = (this.radius * 0.45) * Math.cos(angle);
+                        const py = (this.radius * 0.45) * Math.sin(angle);
+                        if (i === 0) ctx.moveTo(px, py);
+                        else ctx.lineTo(px, py);
+                    }
+                    ctx.closePath(); ctx.fill();
+                    ctx.restore();
+                } else {
+                    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2); ctx.fill();
+                    if (this.type === 'shielded') { ctx.strokeStyle = '#00ffff'; ctx.lineWidth = 3; ctx.stroke(); } 
+                    else if (this.type === 'titan' || this.type === 'sp_titan') {
+                        ctx.fillStyle = this.type==='sp_titan'?'#ff0000':'#000'; 
+                        ctx.beginPath(); ctx.arc(this.x, this.y, this.radius*0.6, 0, Math.PI*2); ctx.fill();
+                    } else { ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.stroke(); }
+                }
+
+                const hpBarWidth = this.radius * 2;
+                ctx.fillStyle = 'red'; ctx.fillRect(this.x - this.radius, this.y - this.radius - 10, hpBarWidth, 4);
+                ctx.fillStyle = '#00ff00'; ctx.fillRect(this.x - this.radius, this.y - this.radius - 10, hpBarWidth * (Math.max(0, this.currentHp) / this.maxHp), 4);
+
+                if (tags.oppressed && this.oppressionStacks > 0) {
+                    ctx.fillStyle = 'rgba(155, 89, 182, 0.9)';
+                    ctx.beginPath();
+                    ctx.arc(this.x + this.radius + 2, this.y - this.radius - 4, 8, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#fff';
+                    ctx.font = 'bold 9px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(this.oppressionStacks, this.x + this.radius + 2, this.y - this.radius - 4);
+                    ctx.textAlign = 'start'; 
+                }
+            }
+
+            update() {
+                if (this.type === 'healer' && frames % 60 === 0 && this.currentHp < this.maxHp && this.currentHp > 0) {
+                    this.currentHp = Math.min(this.maxHp, this.currentHp + (this.maxHp * 0.08)); 
+                    createParticles(this.x, this.y, '#1abc9c', 3);
+                }
+
+                // --- Special Enemy Abilities ---
+                if (this.type === 'phantom') {
+                    this.slowTimer = 0;
+                }
+                if (this.type === 'reflector') {
+                    this.poisonTimer = 0;
+                }
+                if (this.type === 'regenerator' && frames % 60 === 0 && this.currentHp < this.maxHp && this.currentHp > 0) {
+                    let missing = this.maxHp - this.currentHp;
+                    this.currentHp = Math.min(this.maxHp, this.currentHp + missing * 0.10);
+                    createParticles(this.x, this.y, '#27ae60', 4);
+                }
+
+                if (tags.oppressed && this.oppressionStacks > 0) {
+                    if (frames - this.lastAttackedFrame > 60) {
+                        this.oppressionStacks = 0;
+                    }
+                }
+
+                let enrageMult = 1.0;
+                if(tags.enraged && this.currentHp < this.maxHp * 0.1) enrageMult = 1.5;
+                if (this.type === 'overclocker' && this.currentHp < this.maxHp * 0.5) enrageMult *= 2.0;
+
+                if (this.slowTimer > 0) { 
+                    if (this.type === 'titan' || this.type === 'sp_titan' || this.type === 'pentagon_boss') {
+                        this.speedModifier = 0.75; 
+                    } else {
+                        this.speedModifier = 0.5; 
+                    }
+                    this.slowTimer--; 
+                } else { 
+                    this.speedModifier = 1.0; 
+                }
+                
+                if (this.poisonTimer > 0) {
+                    this.poisonTickTimer++;
+                    if (this.poisonTickTimer >= 60) {
+                        let dmg = Math.max(2, this.maxHp * 0.02);
+                        if (this.type === 'titan' || this.type === 'sp_titan' || this.type === 'pentagon_boss') {
+                            dmg = Math.max(1, dmg * 0.25); 
+                        }
+                        
+                        // Tag: 意念 判定 (毒傷也吃減免)
+                        if (tags.willpower && this.currentHp < this.maxHp * 0.075) {
+                            dmg *= 0.75;
+                        }
+
+                        this.currentHp -= dmg;
+                        createParticles(this.x, this.y, '#2ecc71', 4);
+                        this.poisonTickTimer = 0;
+
+                        // Tag: 不屈 判定 (毒傷致死判定)
+                        if (tags.unyielding && this.currentHp <= 0 && !this.hasResistedDeath) {
+                            this.currentHp = 1;
+                            this.hasResistedDeath = true;
+                            floatingTexts.push(new FloatingText(this.x, this.y - 15, `不屈`, '#fff', 12));
+                        }
+                    }
+                    this.poisonTimer--;
+                } else { 
+                    this.poisonTickTimer = 0; 
+                }
+
+                if (this.currentHp <= 0) return;
+
+                const target = waypoints[this.waypointIndex + 1];
+                if (!target) return;
+
+                if (this.type === 'jumper' && frames > 0 && frames % 150 === 0) {
+                    createParticles(this.x, this.y, '#9b59b6', 15);
+                    this.x += (target.x - this.x) * 0.4; this.y += (target.y - this.y) * 0.4;
+                }
+
+                const dx = target.x - this.x; const dy = target.y - this.y;
+                const distance = Math.hypot(dx, dy);
+
+                let oppressedSpeedMult = 1.0;
+                if (tags.oppressed && this.oppressionStacks > 0) {
+                    oppressedSpeedMult += this.oppressionStacks * 0.005; 
+                }
+
+                const actualSpeed = this.baseSpeed * this.speedModifier * enrageMult * oppressedSpeedMult;
+
+                if (distance < actualSpeed) {
+                    this.x = target.x; this.y = target.y; this.waypointIndex++;
+                    if (this.waypointIndex >= waypoints.length - 1) {
+                        let damage = (this.type === 'boss' || this.type === 'titan' || this.type === 'sp_titan' || this.type === 'pentagon_boss') ? 5 : (this.type === 'tank' || this.type === 'summoner' ? 2 : 1);
+                        hp -= damage; document.getElementById('hp').innerText = Math.max(0, hp);
+                        this.currentHp = 0; 
+                        document.getElementById('gameCanvas').style.backgroundColor = '#552222';
+                        setTimeout(() => document.getElementById('gameCanvas').style.backgroundColor = currentLevelObj.bg, 100);
+                        if (hp <= 0) gameOver(false);
+                    }
+                } else {
+                    this.x += (dx / distance) * actualSpeed; this.y += (dy / distance) * actualSpeed;
+                }
+            }
+        }
+
+        class Tower {
+            constructor(node, type) {
+                const config = towerConfigs[type];
+                this.node = node; this.x = node.x; this.y = node.y;
+                this.type = type; this.name = config.name;
+                this.radius = 16; this.color = config.color;
+                this.target = null; this.angle = 0;
+                
+                let pbMult = tags.bullets === 1 ? 0.9 : tags.bullets === 2 ? 0.8 : tags.bullets === 3 ? 0.7 : 1;
+                this.damage = config.damage * pbMult;
+                
+                let ohMult = tags.overheat === 1 ? (1/0.9) : tags.overheat === 2 ? (1/0.8) : 1;
+                this.baseCooldown = Math.max(1, Math.floor(config.cooldown * ohMult));
+                this.cooldown = this.baseCooldown;
+                this.currentCooldown = 0;
+                
+                this.range = config.range;
+                this.cost = config.cost; 
+                this.totalInvestment = this.cost; 
+                
+                // 三種獨立升級狀態 (最高3級)
+                this.ups = { dmg: 0, rng: 0, spd: 0 };
+                
+                // Tag: 升級時間 所需的狀態屬性
+                this.isUpgrading = false;
+                this.upgradeTimer = 0; // 900 frames = 15s
+                this.pendingUps = { dmg: 0, rng: 0, spd: 0 }; // 隊列中待生效的升級次數
+            }
+
+            draw() {
+                ctx.beginPath(); ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color; ctx.fill();
+                
+                let totalUps = this.ups.dmg + this.ups.rng + this.ups.spd;
+                if(totalUps >= 9) { ctx.strokeStyle = '#e74c3c'; ctx.lineWidth = 3; } 
+                else if (totalUps > 0) { ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = 3; }
+                else { ctx.strokeStyle = '#111'; ctx.lineWidth = 2; }
+                ctx.stroke();
+
+                if (this.target && this.target.currentHp > 0) this.angle = Math.atan2(this.target.y - this.y, this.target.x - this.x);
+                
+                ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(this.angle);
+                ctx.beginPath();
+                if (this.type === 'sniper') ctx.rect(0, -2, 28, 4);
+                else if (this.type === 'rapid') { ctx.rect(0, -5, 18, 3); ctx.rect(0, 2, 18, 3); }
+                else if (this.type === 'cannon') { ctx.rect(0, -6, 20, 12); }
+                else if (this.type === 'poison') { ctx.arc(15, 0, 5, 0, Math.PI*2); }
+                else if (this.type === 'frost') { ctx.moveTo(0,-5); ctx.lineTo(20,0); ctx.lineTo(0,5); }
+                else { ctx.rect(0, -4, 20, 8); }
+                
+                ctx.fillStyle = (totalUps > 0) ? '#fff' : '#ddd'; 
+                ctx.fill(); ctx.stroke(); ctx.restore();
+
+                // Tag: 升級時間 的UI渲染 (黃色進度條)
+                if (this.isUpgrading) {
+                    const barWidth = 24;
+                    ctx.fillStyle = '#222';
+                    ctx.fillRect(this.x - barWidth/2, this.y - 25, barWidth, 4);
+                    ctx.fillStyle = '#f1c40f';
+                    ctx.fillRect(this.x - barWidth/2, this.y - 25, barWidth * (1 - (this.upgradeTimer / 900)), 4);
+                    
+                    ctx.fillStyle = '#fff';
+                    ctx.font = '10px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('UPG', this.x, this.y - 28);
+                    ctx.textAlign = 'start';
+                }
+            }
+
+            // 完成升級隊列的應用處理函數
+            applyPendingUpgrades() {
+                let appliedAny = false;
+                for (let type of ['dmg', 'rng', 'spd']) {
+                    while (this.pendingUps[type] > 0) {
+                        this.ups[type]++;
+                        this.pendingUps[type]--;
+                        if(type === 'dmg') this.damage *= 2;
+                        if(type === 'rng') this.range *= 1.5;
+                        if(type === 'spd') this.cooldown = Math.max(1, Math.floor(this.cooldown / 1.5));
+                        appliedAny = true;
+                    }
+                }
+                if (appliedAny) {
+                    this.isUpgrading = false;
+                    this.upgradeTimer = 0;
+                    floatingTexts.push(new FloatingText(this.x, this.y, `升級完成!`, '#f1c40f'));
+                    createParticles(this.x, this.y, '#f1c40f', 15);
+                    
+                    // 如果目前選中此塔，刷新UI顯示新數據
+                    if (selectedNodeForUI && selectedNodeForUI.tower === this) {
+                        openTowerUI(selectedNodeForUI);
+                    }
+                }
+            }
+
+            update() {
+                // Tag: 升級時間 倒數 (若場上沒有任何敵人，立即完成升級)
+                if (this.isUpgrading) {
+                    if (enemies.length === 0) {
+                        this.applyPendingUpgrades();
+                    } else {
+                        this.upgradeTimer--;
+                        if (this.upgradeTimer <= 0) {
+                            this.applyPendingUpgrades();
+                        }
+                    }
+                }
+
+                if (this.currentCooldown > 0) this.currentCooldown--;
+
+                let closestDist = this.range; this.target = null; let highestHp = 0;
+                for (let enemy of enemies) {
+                    if (enemy.currentHp <= 0) continue;
+                    let dist = Math.hypot(enemy.x - this.x, enemy.y - this.y);
+                    if (dist <= this.range) {
+                        if (this.type === 'sniper') {
+                            if (enemy.currentHp > highestHp) { highestHp = enemy.currentHp; this.target = enemy; }
+                        } else {
+                            if (dist < closestDist) { closestDist = dist; this.target = enemy; }
+                        }
+                    }
+                }
+
+                if (this.target && this.currentCooldown === 0) {
+                    let bSpeed = this.type === 'sniper' ? 20 : (this.type === 'cannon' ? 7 : 10);
+                    bullets.push(new Bullet(this.x, this.y, this.target, this.type, bSpeed, this.damage));
+                    this.currentCooldown = this.cooldown;
+                }
+            }
+        }
+
+        class Bullet {
+            constructor(x, y, target, towerType, speed, damage) {
+                this.x = x; this.y = y; this.target = target;
+                this.towerType = towerType; this.config = towerConfigs[towerType];
+                this.speed = speed; this.damage = damage; 
+                this.radius = towerType === 'cannon' ? 6 : (towerType === 'sniper' ? 2 : 4);
+                this.color = this.config.color;
+            }
+
+            draw() {
+                ctx.beginPath(); ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color; ctx.fill();
+            }
+
+            update() {
+                if (this.target.currentHp <= 0) return true;
+                const dx = this.target.x - this.x; const dy = this.target.y - this.y;
+                const dist = Math.hypot(dx, dy);
+
+                if (dist < this.speed + this.target.radius) {
+                    if (tags.oppressed) {
+                        this.target.oppressionStacks = Math.min(10, this.target.oppressionStacks + 1);
+                        this.target.lastAttackedFrame = frames;
+                    }
+
+                    if (this.target.type === 'reflector' && Math.random() < 0.20) {
+                        createParticles(this.target.x, this.target.y, '#fff', 5);
+                        floatingTexts.push(new FloatingText(this.target.x, this.target.y - 15, `閃避`, '#fff', 12));
+                        return true;
+                    }
+
+                    let actualDmg = this.damage;
+                    
+                    if (this.target.poisonTimer > 0 && this.towerType !== 'poison') {
+                        actualDmg *= 1.4;
+                    }
+
+                    if (tags.oppressed && this.target.oppressionStacks > 0) {
+                        let reduction = this.target.oppressionStacks * 0.0065; 
+                        actualDmg *= (1 - reduction);
+                    }
+                    
+                    // Tag: 意念 判定 (生命值低於 7.5% 獲得 25% 減傷)
+                    if (tags.willpower && this.target.currentHp < this.target.maxHp * 0.075) {
+                        actualDmg *= 0.75;
+                    }
+
+                    if (this.target.type === 'overclocker' && this.target.currentHp < this.target.maxHp * 0.5) {
+                        actualDmg *= 0.70;
+                    }
+
+                    if (this.target.type === 'shielded') actualDmg = Math.min(actualDmg, 15);
+
+                    if (this.config.type === 'splash') {
+                        createParticles(this.target.x, this.target.y, '#ff8800', 10);
+                        ctx.beginPath(); ctx.arc(this.target.x, this.target.y, this.config.splashRadius, 0, Math.PI*2);
+                        ctx.fillStyle = 'rgba(255, 100, 0, 0.3)'; ctx.fill();
+                        
+                        for(let e of enemies) {
+                            if(Math.hypot(e.x - this.target.x, e.y - this.target.y) <= this.config.splashRadius) {
+                                if (e.type === 'reflector' && Math.random() < 0.20) {
+                                    createParticles(e.x, e.y, '#fff', 3);
+                                    floatingTexts.push(new FloatingText(e.x, e.y - 15, `閃避`, '#fff', 12));
+                                    continue;
+                                }
+
+                                if (tags.oppressed) {
+                                    e.oppressionStacks = Math.min(10, e.oppressionStacks + 1);
+                                    e.lastAttackedFrame = frames;
+                                }
+
+                                let baseSplashDmg = this.damage;
+                                if (e.poisonTimer > 0 && this.towerType !== 'poison') {
+                                    baseSplashDmg *= 1.4;
+                                }
+
+                                if (tags.oppressed && e.oppressionStacks > 0) {
+                                    let reduction = e.oppressionStacks * 0.0065;
+                                    baseSplashDmg *= (1 - reduction);
+                                }
+                                
+                                if (tags.willpower && e.currentHp < e.maxHp * 0.075) {
+                                    baseSplashDmg *= 0.75;
+                                }
+
+                                if (e.type === 'overclocker' && e.currentHp < e.maxHp * 0.5) {
+                                    baseSplashDmg *= 0.70;
+                                }
+
+                                let aDmg = e.type === 'shielded' ? Math.min(baseSplashDmg, 15) : baseSplashDmg;
+                                e.currentHp -= aDmg;
+
+                                // Tag: 不屈 判定 (濺射致死)
+                                if (tags.unyielding && e.currentHp <= 0 && !e.hasResistedDeath) {
+                                    e.currentHp = 1;
+                                    e.hasResistedDeath = true;
+                                    floatingTexts.push(new FloatingText(e.x, e.y - 15, `不屈`, '#fff', 12));
+                                }
+                            }
+                        }
+                    } else {
+                        this.target.currentHp -= actualDmg;
+
+                        // Tag: 不屈 判定 (單體致死)
+                        if (tags.unyielding && this.target.currentHp <= 0 && !this.target.hasResistedDeath) {
+                            this.target.currentHp = 1;
+                            this.target.hasResistedDeath = true;
+                            floatingTexts.push(new FloatingText(this.target.x, this.target.y - 15, `不屈`, '#fff', 12));
+                        }
+                        
+                        createParticles(this.target.x, this.target.y, this.color, 4);
+                        if (this.config.effect === 'slow') this.target.slowTimer = 120;
+                        if (this.config.effect === 'poison') this.target.poisonTimer = 180;
+                    }
+                    return true;
+                }
+                this.x += (dx / dist) * this.speed; this.y += (dy / dist) * this.speed;
+                return false;
+            }
+        }
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x; this.y = y;
+                this.vx = (Math.random() - 0.5) * 6; this.vy = (Math.random() - 0.5) * 6;
+                this.life = 1.0; this.color = color;
+            }
+            update() { this.x += this.vx; this.y += this.vy; this.life -= 0.05; }
+            draw() {
+                ctx.globalAlpha = Math.max(0, this.life);
+                ctx.fillStyle = this.color; ctx.fillRect(this.x, this.y, 4, 4);
+                ctx.globalAlpha = 1.0;
+            }
+        }
+        
+        class FloatingText {
+            constructor(x, y, text, color, size = 15, isWarning = false) {
+                this.x = x; this.y = y; this.text = text; this.color = color; 
+                this.life = isWarning ? 3.0 : 1.0; this.size = size; this.isWarning = isWarning;
+            }
+            update() { this.y -= this.isWarning ? 0.2 : 0.6; this.life -= 0.02; }
+            draw() {
+                ctx.globalAlpha = Math.max(0, Math.min(1, this.life));
+                ctx.fillStyle = this.color; ctx.font = `bold ${this.size}px Arial`;
+                let drawX = this.isWarning ? this.x - ctx.measureText(this.text).width/2 : this.x - 10;
+                ctx.fillText(this.text, drawX, this.y); ctx.globalAlpha = 1.0;
+            }
+        }
+        
+        function createParticles(x, y, color, count) { for(let i=0; i<count; i++) particles.push(new Particle(x, y, color)); }
+
+        // --- UI 與互動繪圖 ---
+
+        function drawPath() {
+            ctx.beginPath(); ctx.moveTo(waypoints[0].x, waypoints[0].y);
+            for (let i = 1; i < waypoints.length; i++) ctx.lineTo(waypoints[i].x, waypoints[i].y);
+            ctx.strokeStyle = currentLevelObj.pathColor;
+            ctx.lineWidth = pathWidth; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
+            ctx.fillStyle = 'rgba(0, 255, 100, 0.4)'; ctx.beginPath(); ctx.arc(waypoints[0].x, waypoints[0].y, 25, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = 'rgba(255, 50, 50, 0.4)'; ctx.beginPath(); ctx.arc(waypoints[waypoints.length-1].x, waypoints[waypoints.length-1].y, 25, 0, Math.PI*2); ctx.fill();
+        }
+
+        function drawNodes() {
+            for (let node of nodes) {
+                if (node.disabled) { 
+                    ctx.beginPath(); ctx.rect(node.x - 12, node.y - 12, 24, 24); ctx.fillStyle = '#222'; ctx.fill();
+                    ctx.strokeStyle = '#111'; ctx.lineWidth = 1; ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(node.x-10, node.y-10); ctx.lineTo(node.x+10, node.y+10);
+                    ctx.moveTo(node.x+10, node.y-10); ctx.lineTo(node.x-10, node.y+10);
+                    ctx.strokeStyle = '#e74c3c'; ctx.lineWidth = 2; ctx.stroke();
+                    continue;
+                }
+                if (node.tower) continue;
+                ctx.beginPath(); ctx.rect(node.x - 12, node.y - 12, 24, 24);
+                ctx.fillStyle = '#445'; ctx.fill(); ctx.strokeStyle = '#112'; ctx.lineWidth = 2; ctx.stroke();
+                ctx.fillStyle = '#889'; ctx.fillRect(node.x - 3, node.y - 3, 6, 6);
+            }
+        }
+
+        // 計算升級所需花費 (依等級翻倍)
+        function getUpgradeCost(tower, type) {
+            let base = 0;
+            if (type === 'dmg') base = tower.cost * 2;
+            if (type === 'rng') base = Math.floor(tower.cost * 2.5);
+            if (type === 'spd') base = tower.cost * 2;
+            
+            let currentExpected = tower.ups[type] + tower.pendingUps[type];
+            let maxLvl = type === 'rng' ? 1 : 3;
+            if (currentExpected >= maxLvl) return -1; // 已滿
+            
+            return base * Math.pow(2, currentExpected);
+        }
+
+        function getHoveredNode() {
+            for (let node of nodes) {
+                if(node.disabled) continue;
+                if (Math.hypot(node.x - mouseX, node.y - mouseY) < nodeRadius) return node;
+            }
+            return null;
+        }
+
+        function openTowerUI(node) {
+            selectedNodeForUI = node;
+            let ui = document.getElementById('tower-ui-modal');
+            let t = node.tower;
+            document.getElementById('tui-name').innerText = t.name;
+            
+            let expDmg = t.ups.dmg + t.pendingUps.dmg;
+            let expRng = t.ups.rng + t.pendingUps.rng;
+            let expSpd = t.ups.spd + t.pendingUps.spd;
+
+            let cDmg = getUpgradeCost(t, 'dmg');
+            let cRng = getUpgradeCost(t, 'rng');
+            let cSpd = getUpgradeCost(t, 'spd');
+
+            document.getElementById('cost-up-dmg').innerText = expDmg >= 3 ? "已滿" : `$${cDmg}`;
+            document.getElementById('cost-up-rng').innerText = expRng >= 1 ? "已滿" : `$${cRng}`;
+            document.getElementById('cost-up-spd').innerText = expSpd >= 3 ? "已滿" : `$${cSpd}`;
+            
+            let sellP = Math.floor(t.totalInvestment * 0.5);
+            if (tags.logistics && currentWave > 15) {
+                sellP = Math.floor(sellP * 0.5);
+            }
+            document.getElementById('cost-sell').innerText = `+$${sellP}`;
+
+            document.getElementById('btn-up-dmg').disabled = expDmg >= 3;
+            document.getElementById('btn-up-rng').disabled = expRng >= 1;
+            document.getElementById('btn-up-spd').disabled = expSpd >= 3;
+            
+            document.getElementById('btn-up-dmg').querySelector('span:first-child').innerText = `⚔️ 傷害 x2 (${expDmg}/3)`;
+            document.getElementById('btn-up-rng').querySelector('span:first-child').innerText = `👁️ 範圍 +50% (${expRng}/1)`;
+            document.getElementById('btn-up-spd').querySelector('span:first-child').innerText = `⚡ 射速 +50% (${expSpd}/3)`;
+
+            let dmgText = t.damage.toFixed(1).replace(/\.0$/, '');
+            if (t.type === 'poison') {
+                dmgText = `${t.damage.toFixed(0)} (2%/秒 + 40%易伤)`;
+            }
+            document.getElementById('stat-dmg').innerText = dmgText;
+            document.getElementById('stat-rng').innerText = Math.round(t.range);
+            document.getElementById('stat-spd').innerText = (t.cooldown / 60).toFixed(2) + "s";
+
+            let pX = node.x + 30; let pY = node.y - 50;
+            if(pX > 800 - 240) pX = node.x - 240;
+            if(pY > 550 - 180) pY = node.y - 180;
+            if(pY < 10) pY = 10;
+            
+            ui.style.left = `${pX}px`; ui.style.top = `${pY}px`;
+            ui.style.display = 'flex';
+        }
+
+        function closeTowerUI() {
+            selectedNodeForUI = null;
+            document.getElementById('tower-ui-modal').style.display = 'none';
+        }
+
+        function buyTowerUpgrade(type) {
+            if(!selectedNodeForUI || !selectedNodeForUI.tower) return;
+            let t = selectedNodeForUI.tower;
+            
+            if (type === 'sell') {
+                let sellP = Math.floor(t.totalInvestment * 0.5);
+                if (tags.logistics && currentWave > 15) {
+                    sellP = Math.floor(sellP * 0.5);
+                }
+                gold += sellP; document.getElementById('gold').innerText = gold;
+                towers.splice(towers.indexOf(t), 1);
+                selectedNodeForUI.tower = null;
+                floatingTexts.push(new FloatingText(t.x, t.y, `+$${sellP}`, '#2ecc71'));
+                createParticles(t.x, t.y, '#e74c3c', 15);
+                closeTowerUI();
+                updateTowerButtonsUI();
+                return;
+            }
+
+            let cost = getUpgradeCost(t, type);
+            let expLvl = t.ups[type] + t.pendingUps[type];
+            let maxLvl = type === 'rng' ? 1 : 3;
+
+            if (expLvl < maxLvl && gold >= cost) {
+                gold -= cost; document.getElementById('gold').innerText = gold;
+                t.totalInvestment += cost;
+                
+                // Tag: 升級時間 判定 (若場上沒有任何敵人，直接完成升級)
+                if (tags.upgradetime && enemies.length > 0) {
+                    t.pendingUps[type]++;
+                    t.isUpgrading = true;
+                    if (t.upgradeTimer <= 0) t.upgradeTimer = 900; 
+                    floatingTexts.push(new FloatingText(t.x, t.y, `升級中(15s)`, '#e67e22'));
+                } else {
+                    t.ups[type]++;
+                    if(type === 'dmg') t.damage *= 2;
+                    if(type === 'rng') t.range *= 1.5;
+                    if(type === 'spd') t.cooldown = Math.max(1, Math.floor(t.cooldown / 1.5));
+                    
+                    floatingTexts.push(new FloatingText(t.x, t.y, `升級!`, '#f1c40f'));
+                    createParticles(t.x, t.y, '#f1c40f', 15);
+                }
+                
+                openTowerUI(selectedNodeForUI); 
+            }
+        }
+
+        function drawPreview() {
+            if (isGameOver) return;
+            
+            if (selectedNodeForUI && selectedNodeForUI.tower) {
+                let t = selectedNodeForUI.tower;
+                ctx.globalAlpha = 0.2; ctx.beginPath(); ctx.arc(t.x, t.y, t.range, 0, Math.PI * 2);
+                ctx.fillStyle = '#00e5ff'; ctx.fill(); ctx.globalAlpha = 1.0;
+                ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 1; ctx.stroke();
+            }
+
+            const node = getHoveredNode();
+            if (node && !node.tower && !selectedNodeForUI) {
+                const config = towerConfigs[selectedTowerType];
+                const canAfford = gold >= config.cost;
+                const isOverLimit = tags.limit && getTowerCount(selectedTowerType) >= 8;
+                const allowed = canAfford && !isOverLimit;
+
+                ctx.beginPath(); ctx.arc(node.x, node.y, config.range, 0, Math.PI * 2);
+                ctx.fillStyle = allowed ? 'rgba(255, 255, 255, 0.1)' : 'rgba(255, 0, 0, 0.1)'; ctx.fill();
+                ctx.strokeStyle = allowed ? 'rgba(255, 255, 255, 0.4)' : 'rgba(255, 0, 0, 0.4)'; ctx.stroke();
+                
+                ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.arc(node.x, node.y, 16, 0, Math.PI * 2);
+                ctx.fillStyle = config.color; ctx.fill(); ctx.globalAlpha = 1.0;
+
+                if (!canAfford) { 
+                    ctx.fillStyle = 'red'; ctx.font = '14px Arial'; ctx.fillText('資金不足', node.x + 20, node.y - 20); 
+                } else if (isOverLimit) {
+                    ctx.fillStyle = 'red'; ctx.font = '14px Arial'; ctx.fillText('此防禦塔數量已達 8 個上限', node.x + 20, node.y - 20);
+                }
+            }
+        }
+
+        function startNextWave() {
+            if (inWave || currentWave >= maxWaves || isGameOver) return;
+            currentWave++; document.getElementById('wave-count').innerText = currentWave; inWave = true;
+            document.getElementById('start-wave-btn').disabled = true; document.getElementById('start-wave-btn').innerText = "防禦中...";
+
+            let levelWaves = generateWaves(currentLevelObj.id, currentLevelObj.specialKey);
+            let waveData = levelWaves[currentWave - 1];
+            enemyQueue = [];
+            
+            let hpMult;
+            if (currentLevelObj.isBoss) {
+                if (currentWave <= 5) {
+                    hpMult = 1 + (currentWave * 0.12);
+                } else if (currentWave <= 10) {
+                    hpMult = 1.60 + ((currentWave - 5) * 0.14);
+                } else if (currentWave <= 15) {
+                    hpMult = 2.30 + ((currentWave - 10) * 0.20);
+                } else {
+                    hpMult = 3.30 + ((currentWave - 15) * 0.28);
+                }
+            } else {
+                if (currentWave <= 5) {
+                    hpMult = 1 + (currentWave * 0.12);
+                } else if (currentWave <= 10) {
+                    hpMult = 1.60 + ((currentWave - 5) * 0.17);
+                } else if (currentWave <= 15) {
+                    hpMult = 2.45 + ((currentWave - 10) * 0.24);
+                } else {
+                    hpMult = 3.65 + ((currentWave - 15) * 0.34);
+                }
+                hpMult *= currentLevelObj.diffFactor || 1.0;
+            }
+
+            if (currentWave === 6) floatingTexts.push(new FloatingText(400, 250, "⚠️ 敵軍戰力持續加強", "#ff4c4c", 26, true));
+            if (currentWave === 11) floatingTexts.push(new FloatingText(400, 250, "⚠️ 最終階段：敵軍生命持續提升", "#ff0000", 30, true));
+            if (currentWave === 16) floatingTexts.push(new FloatingText(400, 250, "⚠️ 額外極限挑戰波次：第 16 波！", "#ff00ff", 30, true));
+
+            for (let group of waveData) {
+                for (let i = 0; i < group.c; i++) enemyQueue.push({ type: group.t, delay: group.int, hpMult: hpMult });
+            }
+
+            if (tags.pressure && currentWave % 5 === 0) {
+                enemyQueue.push({ type: 'sp_titan', delay: 100, hpMult: hpMult });
+                floatingTexts.push(new FloatingText(400, 300, "⚠️ 警告：末日泰坦已降臨！", "#e74c3c", 24, true));
+            }
+
+            spawnTimer = enemyQueue[0]?.delay || 60;
+        }
+
+        function handleSpawning() {
+            if (enemyQueue.length > 0) {
+                spawnTimer--;
+                if (spawnTimer <= 0) {
+                    let next = enemyQueue.shift();
+                    enemies.push(new Enemy(next.type, next.hpMult));
+                    if (enemyQueue.length > 0) spawnTimer = enemyQueue[0].delay;
+                }
+            } else if (enemies.length === 0 && inWave) {
+                inWave = false;
+                
+                // Tag: 升級時間 (回合結束時立刻完成所有排隊中的升級)
+                if (tags.upgradetime) {
+                    for (let tower of towers) {
+                        if (tower.isUpgrading) tower.applyPendingUpgrades();
+                    }
+                }
+
+                if (currentWave >= maxWaves) gameOver(true);
+                else {
+                    document.getElementById('start-wave-btn').disabled = false; 
+                    document.getElementById('start-wave-btn').innerText = "開始下一波";
+                    let waveReward = 30 + (currentWave * 5);
+                    
+                    if (tags.logistics && currentWave > 15) {
+                        waveReward = Math.floor(waveReward * 0.5);
+                    }
+
+                    gold += waveReward; document.getElementById('gold').innerText = gold;
+                    floatingTexts.push(new FloatingText(400, 300, `波次清理！+$${waveReward}`, "#f1c40f", 18, true));
+                }
+            }
+        }
+
+        function gameOver(isWin) {
+            isGameOver = true; document.getElementById('overlay-screen').style.display = 'flex';
+            if (isWin) {
+                document.getElementById('overlay-title').innerText = "🎉 鎮壓成功 🎉"; document.getElementById('overlay-title').style.color = "#2ecc71";
+                document.getElementById('overlay-msg').innerText = `恭喜你通關了 ${currentLevelObj.name} ！合約分數：${tags.totalScore}`;
+            } else {
+                document.getElementById('overlay-title').innerText = "防線崩潰"; document.getElementById('overlay-title').style.color = "#ff4c4c";
+                document.getElementById('overlay-msg').innerText = `你在第 ${currentWave} 波被敵軍突破了...`;
+            }
+        }
+
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            mouseX = e.clientX - rect.left; mouseY = e.clientY - rect.top;
+        });
+
+        canvas.addEventListener('click', () => {
+            if (isGameOver) return;
+            const node = getHoveredNode();
+            
+            if (node) {
+                if(node.tower) {
+                    openTowerUI(node); 
+                } else if(!selectedNodeForUI) {
+                    const config = towerConfigs[selectedTowerType];
+                    const currentCount = getTowerCount(selectedTowerType);
+                    if (tags.limit && currentCount >= 8) {
+                        floatingTexts.push(new FloatingText(node.x, node.y - 20, `此類型炮塔已達上限 8 個！`, '#e74c3c', 15, true));
+                        return;
+                    }
+
+                    if (gold >= config.cost) {
+                        let newTower = new Tower(node, selectedTowerType);
+                        towers.push(newTower); node.tower = newTower;
+                        gold -= config.cost; document.getElementById('gold').innerText = gold;
+                        createParticles(node.x, node.y, '#fff', 8);
+                        updateTowerButtonsUI();
+                    }
+                }
+            } else {
+                closeTowerUI(); 
+            }
+        });
+
+        function animate() {
+            if (isGameOver) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            drawPath(); drawNodes(); handleSpawning();
+            
+            if(selectedNodeForUI && selectedNodeForUI.tower) {
+                let t = selectedNodeForUI.tower;
+                let cDmg = getUpgradeCost(t, 'dmg');
+                let cRng = getUpgradeCost(t, 'rng');
+                let cSpd = getUpgradeCost(t, 'spd');
+                let expDmg = t.ups.dmg + t.pendingUps.dmg;
+                let expRng = t.ups.rng + t.pendingUps.rng;
+                let expSpd = t.ups.spd + t.pendingUps.spd;
+                
+                document.getElementById('btn-up-dmg').disabled = expDmg >= 3 || gold < cDmg;
+                document.getElementById('btn-up-rng').disabled = expRng >= 1 || gold < cRng;
+                document.getElementById('btn-up-spd').disabled = expSpd >= 3 || gold < cSpd;
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update(); particles[i].draw();
+                if (particles[i].life <= 0) particles.splice(i, 1);
+            }
+            for (let tower of towers) { tower.update(); tower.draw(); }
+
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                let enemy = enemies[i];
+                enemy.update();
+                if (enemy.currentHp <= 0) {
+                    if (enemy.waypointIndex < waypoints.length - 1) {
+                        let reward = enemy.reward;
+                        if (tags.logistics && currentWave > 15) {
+                            reward = Math.floor(reward * 0.5);
+                        }
+
+                        gold += reward; document.getElementById('gold').innerText = gold;
+                        if(reward > 0) floatingTexts.push(new FloatingText(enemy.x, enemy.y, `+$${reward}`, '#f1c40f'));
+                        createParticles(enemy.x, enemy.y, enemy.color, 15);
+                        
+                        let hpMult;
+                        if (currentLevelObj.isBoss) {
+                            hpMult = 1 + (currentWave * 0.08);
+                            if (currentWave > 10) hpMult *= 1.45; else if (currentWave > 5) hpMult *= 1.2;
+                        } else {
+                            hpMult = 1 + (currentWave * 0.08);
+                            if (currentWave > 10) hpMult *= 1.60; else if (currentWave > 5) hpMult *= 1.30;
+                            hpMult *= currentLevelObj.diffFactor || 1.0;
+                        }
+
+                        if (enemy.type === 'summoner') {
+                            for(let j=0; j<3; j++) enemies.push(new Enemy('summoned', hpMult, enemy.waypointIndex, enemy.x+(Math.random()*20-10), enemy.y+(Math.random()*20-10)));
+                        }
+                        if (enemy.type === 'triangle_core') {
+                            for(let j=0; j<2; j++) {
+                                enemies.push(new Enemy('triangle_shard', hpMult, enemy.waypointIndex, enemy.x+(Math.random()*16-8), enemy.y+(Math.random()*16-8)));
+                            }
+                        }
+                    }
+                    enemies.splice(i, 1);
+                } else { enemy.draw(); }
+            }
+
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                if (bullets[i].update()) bullets.splice(i, 1); else bullets[i].draw();
+            }
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                floatingTexts[i].update(); floatingTexts[i].draw();
+                if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1);
+            }
+
+            drawPreview();
+            frames++;
+            animationId = requestAnimationFrame(animate);
+        }
+
+        let titleClickCount = 0;
+        let devModeActive = false;
+
+        function handleTitleClick() {
+            if (devModeActive) return;
+            titleClickCount++;
+            if (titleClickCount >= 10) {
+                activateDevMode();
+            } else if (titleClickCount >= 5) {
+                showNotification(`再點擊 ${10 - titleClickCount} 次開啟開發者模式`, '#00e5ff');
+            }
+        }
+
+        function activateDevMode() {
+            devModeActive = true;
+            document.getElementById('dev-panel').style.display = 'flex';
+            showNotification("🔧 開發者模式已啟用！", "#00e5ff");
+        }
+
+        function showNotification(text, color = '#00e5ff') {
+            if (animationId && document.getElementById('game-wrapper').style.display === 'block') {
+                floatingTexts.push(new FloatingText(400, 200, text, color, 20, true));
+            } else {
+                const toast = document.createElement('div');
+                toast.innerText = text;
+                toast.style.cssText = `
+                    position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+                    background: rgba(15, 22, 38, 0.95); border: 2px solid ${color};
+                    color: ${color}; padding: 12px 24px; border-radius: 8px;
+                    box-shadow: 0 0 15px ${color}; z-index: 999; font-weight: bold;
+                    transition: opacity 0.5s ease; font-family: sans-serif;
+                `;
+                document.body.appendChild(toast);
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    setTimeout(() => document.body.removeChild(toast), 500);
+                }, 2000);
+            }
+        }
+
+        function devAddGold() {
+            if (!currentLevelObj || isGameOver) {
+                showNotification("請先進入關卡再使用此功能！", "#e74c3c");
+                return;
+            }
+            gold += 9999;
+            document.getElementById('gold').innerText = gold;
+            showNotification("💰 晶礦 +9999", "#00e5ff");
+        }
+
+        function devAddHp() {
+            if (!currentLevelObj || isGameOver) {
+                showNotification("請先進入關卡再使用此功能！", "#e74c3c");
+                return;
+            }
+            hp = 999;
+            document.getElementById('hp').innerText = hp;
+            showNotification("❤️ 核心血量設為 999", "#00e5ff");
+        }
+
+        function devSkipWave() {
+            if (!currentLevelObj || isGameOver) {
+                showNotification("請先進入關卡再使用此功能！", "#e74c3c");
+                return;
+            }
+            if (inWave) {
+                enemies.forEach(e => {
+                    e.currentHp = 0;
+                    e.hasResistedDeath = true;
+                });
+                showNotification("⏭️ 波次已跳過", "#00e5ff");
+            } else {
+                startNextWave();
+                setTimeout(() => {
+                    enemies.forEach(e => {
+                        e.currentHp = 0;
+                        e.hasResistedDeath = true;
+                    });
+                    showNotification("⏭️ 波次已跳過", "#00e5ff");
+                }, 50);
+            }
+        }
+
+        window.onload = () => { initMainMenu(); };
+    </script>
+</body>
+</html>
